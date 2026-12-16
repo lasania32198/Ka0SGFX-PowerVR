@@ -13,6 +13,7 @@ enum class SupportConfidence {
 enum class DriverType(val label: String) {
     TURNIP("Mesa Turnip"),
     QUALCOMM_BLOB("Qualcomm Blob"),
+    POWERVR("PowerVR HAL"),
     UNKNOWN("Driver")
 }
 
@@ -68,7 +69,7 @@ data class GpuSupport(
                 val sorted = specificModels.sorted()
                 labels.add("Adreno " + sorted.joinToString("/"))
             } else {
-                for (gen in listOf(AdrenoGen.A6XX, AdrenoGen.A7XX, AdrenoGen.A8XX)) {
+                for (gen in listOf(AdrenoGen.A6XX, AdrenoGen.A7XX, AdrenoGen.A8XX, AdrenoGen.ROGUE)) {
                     if (gen in supportedGens) {
                         labels.add(gen.label)
                     } else if (gen in tentativeGens) {
@@ -125,6 +126,7 @@ object GpuSupportParser {
     ): DriverType {
         val combined = "$assetName $releaseName $libraryName".lowercase()
         return when {
+            combined.contains("powervr") || combined.contains("ge8322") || combined.contains("rogue") -> DriverType.POWERVR
             libraryName.equals("vkgsl.so", ignoreCase = true) -> DriverType.QUALCOMM_BLOB
             combined.contains("qualcomm") ||
                 (combined.contains("qcom") && !combined.contains("turnip")) ||
@@ -158,6 +160,15 @@ object GpuSupportParser {
         siblingAssetNames: List<String> = emptyList()
     ): GpuSupport {
         val cleanAsset = assetName.substringBeforeLast(".zip")
+
+        // PowerVR Rogue (GE8322) patched HAL packages
+        if (Regex("""(?i)ge8\d{3}|powervr|rogue""").containsMatchIn("$assetName $releaseName")) {
+            return GpuSupport(
+                supportedGens = setOf(AdrenoGen.ROGUE),
+                confidence = SupportConfidence.EXPLICIT,
+                note = "PowerVR Rogue GE8322 patched HAL"
+            )
+        }
 
         // 1. Check narrow model-specific asset filenames first
         if (SPECIFIC_710_720_REGEX.containsMatchIn(cleanAsset)) {

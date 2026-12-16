@@ -12,6 +12,7 @@ enum class AdrenoGen(val label: String) {
     A6XX("A6xx"),
     A7XX("A7xx"),
     A8XX("A8xx"),
+    ROGUE("PowerVR Rogue"),
     UNKNOWN("Unknown");
 
     companion object {
@@ -34,6 +35,7 @@ data class AdrenoGpu(
 ) {
     val displayName: String
         get() = when {
+            gen == AdrenoGen.ROGUE -> rawRenderer.ifBlank { "PowerVR Rogue" }
             model != null && gen != AdrenoGen.UNKNOWN -> "Qualcomm Adreno $model (${gen.label})"
             rawRenderer.isNotBlank() -> rawRenderer
             else -> "Qualcomm Adreno (${gen.label})"
@@ -89,6 +91,17 @@ object GpuDetector {
         }
 
         // 3. Tertiary: SoC model lookup table
+        if (soc.uppercase().contains("SC9863")) {
+            val rogue = AdrenoGpu(
+                model = 8322,
+                gen = AdrenoGen.ROGUE,
+                rawRenderer = sysfsRaw ?: eglRaw ?: "PowerVR Rogue GE8322 (SC9863A)",
+                socModel = soc,
+                pageSizeKb = pageSizeKb
+            )
+            cachedGpu = rogue
+            return rogue
+        }
         val normalizedSoc = soc.uppercase().trim()
         val fallbackModel = SOC_FALLBACK_MAP.entries.firstOrNull { normalizedSoc.contains(it.key) }?.value
         val result = AdrenoGpu(
@@ -103,6 +116,16 @@ object GpuDetector {
     }
 
     fun parseGpuString(raw: String, socModel: String = "", pageSizeKb: Int = 4): AdrenoGpu {
+        if (raw.contains("powervr", ignoreCase = true)) {
+            val ge = Regex("""(?i)\bGE(\d{4})\b""").find(raw)?.groupValues?.get(1)?.toIntOrNull()
+            return AdrenoGpu(
+                model = ge,
+                gen = AdrenoGen.ROGUE,
+                rawRenderer = raw.trim(),
+                socModel = socModel,
+                pageSizeKb = pageSizeKb
+            )
+        }
         val match = MODEL_REGEX.find(raw)
         val digits = match?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toIntOrNull()
         val gen = AdrenoGen.fromModelNumber(digits)
