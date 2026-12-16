@@ -29,9 +29,10 @@ dependencies {
 tasks.register("generateBootstrapDex") {
     dependsOn("compileReleaseJavaWithJavac")
 
-    val buildToolsDir = "/opt/homebrew/share/android-commandlinetools/build-tools/36.0.0"
+    val sdkRoot = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "/opt/homebrew/share/android-commandlinetools"
+    val buildToolsDir = "$sdkRoot/build-tools/36.0.0"
     val d8Path = "$buildToolsDir/d8"
-    val androidJar = "/opt/homebrew/share/android-commandlinetools/platforms/android-36/android.jar"
+    val androidJar = "$sdkRoot/platforms/android-36/android.jar"
     val classesDir = layout.buildDirectory.dir("intermediates/javac/release/compileReleaseJavaWithJavac/classes")
     val outputDir = layout.buildDirectory.dir("outputs/dex")
     val patcherResourcesDir = file("${project.rootDir}/patcher/src/main/resources")
