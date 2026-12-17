@@ -1,6 +1,6 @@
-# KaosGFX PowerVR - Fork of KaosGFX for PowerVR Devices
+# KaosGFX PowerVR - Fork of KaosGFX, but for PowerVR Devices
 
-Non-root (Shizuku) Vulkan driver injector for **PowerVR Rogue GE8322** (Unisoc SC9863A) devices.
+Non-root (Shizuku) Vulkan driver injector for **PowerVR Rogue GE8322** (Unisoc SC9863A), and other PowerVR devices with your own custom driver.
 Fork of [ulolol/Ka0SGFX](https://github.com/ulolol/Ka0SGFX) (AGPL-3.0), reworked for PowerVR:
 Adreno/Turnip detection, catalogs and naming were removed.
 
