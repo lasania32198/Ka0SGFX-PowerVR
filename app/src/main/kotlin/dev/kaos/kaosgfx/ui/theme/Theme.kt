@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -92,6 +93,7 @@ private val ExpressiveShapes = Shapes(
 )
 
 /** Heavier, more emphasised type. */
+@OptIn(ExperimentalTextApi::class)
 private val AppFont = FontFamily(
     listOf(400, 500, 600, 700, 800, 900).map { w ->
         Font(
