@@ -13,7 +13,7 @@ object ManifestPatcher {
     private const val ATTR_EXTRACT_NATIVE_LIBS = "extractNativeLibs"
     private const val ID_EXTRACT_NATIVE_LIBS = 0x010104ea
 
-    const val BOOTSTRAP_FACTORY_CLASS = "dev.kaos.kaosgfx.bootstrap.TurnipAppComponentFactory"
+    const val BOOTSTRAP_FACTORY_CLASS = "dev.kaos.kaosgfx.bootstrap.PowerVrAppComponentFactory"
     const val META_ORIGINAL_FACTORY = "dev.kaos.kaosgfx.ORIGINAL_APP_COMPONENT_FACTORY"
 
     data class PatchResult(
@@ -48,7 +48,7 @@ object ManifestPatcher {
             valAttr.valueAsString = existingFactory
         }
 
-        // 3. Point appComponentFactory to TurnipAppComponentFactory
+        // 3. Point appComponentFactory to PowerVrAppComponentFactory
         val factoryAttr = appElement.getOrCreateAndroidAttribute(ATTR_APP_COMPONENT_FACTORY, ID_APP_COMPONENT_FACTORY)
         factoryAttr.valueAsString = BOOTSTRAP_FACTORY_CLASS
 

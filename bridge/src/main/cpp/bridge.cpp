@@ -35,7 +35,7 @@ static bool check_and_set_crash_guard(const std::string &pkgDataDir) {
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_dev_kaos_kaosgfx_bootstrap_TurnipAppComponentFactory_nativeInit(
+Java_dev_kaos_kaosgfx_bootstrap_PowerVrAppComponentFactory_nativeInit(
     JNIEnv *env,
     jclass /* clazz */,
     jstring pkgDataDir,
@@ -62,7 +62,7 @@ Java_dev_kaos_kaosgfx_bootstrap_TurnipAppComponentFactory_nativeInit(
     env->ReleaseStringUTFChars(customDriverDir, customDriverDirC);
     env->ReleaseStringUTFChars(customDriverName, customDriverNameC);
 
-    LOGI("TurnipAppComponentFactory nativeInit starting...");
+    LOGI("PowerVrAppComponentFactory nativeInit starting...");
     LOGI("  pkgDataDir: %s", pkgDataDirStr.c_str());
     LOGI("  pkgCodeDir: %s", pkgCodeDirStr.c_str());
     LOGI("  hookLibDir: %s", hookLibDirStr.c_str());
@@ -131,7 +131,7 @@ Java_dev_kaos_kaosgfx_bootstrap_TurnipAppComponentFactory_nativeInit(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_dev_kaos_kaosgfx_bootstrap_TurnipAppComponentFactory_nativeRefreshHooks(
+Java_dev_kaos_kaosgfx_bootstrap_PowerVrAppComponentFactory_nativeRefreshHooks(
     JNIEnv * /* env */,
     jclass /* clazz */
 ) {
@@ -139,7 +139,7 @@ Java_dev_kaos_kaosgfx_bootstrap_TurnipAppComponentFactory_nativeRefreshHooks(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_dev_kaos_kaosgfx_bootstrap_TurnipAppComponentFactory_nativeClearCrashGuard(
+Java_dev_kaos_kaosgfx_bootstrap_PowerVrAppComponentFactory_nativeClearCrashGuard(
     JNIEnv *env,
     jclass /* clazz */,
     jstring pkgDataDir

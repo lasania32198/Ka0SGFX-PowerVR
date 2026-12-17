@@ -5,155 +5,92 @@ import android.opengl.EGLConfig
 import android.opengl.GLES20
 import android.os.Build
 import kotlinx.serialization.Serializable
-import java.io.File
 
 @Serializable
-enum class AdrenoGen(val label: String) {
-    A6XX("A6xx"),
-    A7XX("A7xx"),
-    A8XX("A8xx"),
+enum class GpuGen(val label: String) {
     ROGUE("PowerVR Rogue"),
-    UNKNOWN("Unknown");
-
-    companion object {
-        fun fromModelNumber(model: Int?): AdrenoGen = when (model) {
-            in 600..699 -> A6XX
-            in 700..799 -> A7XX
-            in 800..899 -> A8XX
-            else -> UNKNOWN
-        }
-    }
+    UNKNOWN("Unknown")
 }
 
 @Serializable
-data class AdrenoGpu(
+data class PowerVrGpu(
     val model: Int?,
-    val gen: AdrenoGen,
+    val gen: GpuGen,
     val rawRenderer: String,
     val socModel: String = "",
     val pageSizeKb: Int = 4
 ) {
     val displayName: String
         get() = when {
-            gen == AdrenoGen.ROGUE -> rawRenderer.ifBlank { "PowerVR Rogue" }
-            model != null && gen != AdrenoGen.UNKNOWN -> "Qualcomm Adreno $model (${gen.label})"
+            gen == GpuGen.ROGUE && model != null -> "PowerVR Rogue GE$model"
+            gen == GpuGen.ROGUE -> rawRenderer.ifBlank { "PowerVR Rogue" }
             rawRenderer.isNotBlank() -> rawRenderer
-            else -> "Qualcomm Adreno (${gen.label})"
+            else -> "Unknown GPU"
         }
 }
 
 object GpuDetector {
 
-    private val MODEL_REGEX = Regex("""(?i)adreno[^\d]*(\d{3})\b|(?i)\badreno(\d{3})""")
+    private val GE_REGEX = Regex("""(?i)\bGE(\d{4})\b""")
 
+    // SoC prefix -> PowerVR model, used when the GL renderer string is unavailable.
     private val SOC_FALLBACK_MAP = mapOf(
-        "SM8750" to 830,
-        "SM8845" to 825,
-        "SM8735" to 825,
-        "SM8650" to 750,
-        "SM8635" to 735,
-        "SM8550" to 740,
-        "SM7475" to 725,
-        "SM8475" to 730,
-        "SM8450" to 730,
-        "SM8350" to 660,
-        "SM8250" to 650,
-        "SM8150" to 640
+        "SC9863" to 8322   // Unisoc SC9863A: PowerVR Rogue GE8322
     )
 
     @Volatile
-    private var cachedGpu: AdrenoGpu? = null
+    private var cachedGpu: PowerVrGpu? = null
 
-    fun detect(): AdrenoGpu {
+    fun detect(): PowerVrGpu {
         cachedGpu?.let { return it }
 
         val soc = getSocModel()
         val pageSizeKb = detectPageSizeKb()
 
-        // 1. Primary: sysfs kgsl gpu_model (readable without GL context)
-        val sysfsRaw = readSysfsGpuModel()
-        if (!sysfsRaw.isNullOrBlank()) {
-            val parsed = parseGpuString(sysfsRaw, soc, pageSizeKb)
-            if (parsed.gen != AdrenoGen.UNKNOWN) {
-                cachedGpu = parsed
-                return parsed
-            }
-        }
-
-        // 2. Secondary: 1x1 Pbuffer EGL GL_RENDERER query
+        // 1. GL_RENDERER from a 1x1 Pbuffer EGL context ("PowerVR Rogue GE8322")
         val eglRaw = queryGlRenderer()
         if (!eglRaw.isNullOrBlank()) {
             val parsed = parseGpuString(eglRaw, soc, pageSizeKb)
-            if (parsed.gen != AdrenoGen.UNKNOWN) {
+            if (parsed.gen != GpuGen.UNKNOWN) {
                 cachedGpu = parsed
                 return parsed
             }
         }
 
-        // 3. Tertiary: SoC model lookup table
-        if (soc.uppercase().contains("SC9863")) {
-            val rogue = AdrenoGpu(
-                model = 8322,
-                gen = AdrenoGen.ROGUE,
-                rawRenderer = sysfsRaw ?: eglRaw ?: "PowerVR Rogue GE8322 (SC9863A)",
+        // 2. SoC lookup table
+        val normalizedSoc = soc.uppercase().trim()
+        val fallbackModel = SOC_FALLBACK_MAP.entries.firstOrNull { normalizedSoc.contains(it.key) }?.value
+        val result = if (fallbackModel != null) {
+            PowerVrGpu(
+                model = fallbackModel,
+                gen = GpuGen.ROGUE,
+                rawRenderer = eglRaw ?: "PowerVR Rogue GE$fallbackModel ($soc)",
                 socModel = soc,
                 pageSizeKb = pageSizeKb
             )
-            cachedGpu = rogue
-            return rogue
+        } else {
+            PowerVrGpu(
+                model = null,
+                gen = GpuGen.UNKNOWN,
+                rawRenderer = eglRaw ?: "Unknown GPU (${soc.ifBlank { "Unknown SoC" }})",
+                socModel = soc,
+                pageSizeKb = pageSizeKb
+            )
         }
-        val normalizedSoc = soc.uppercase().trim()
-        val fallbackModel = SOC_FALLBACK_MAP.entries.firstOrNull { normalizedSoc.contains(it.key) }?.value
-        val result = AdrenoGpu(
-            model = fallbackModel,
-            gen = AdrenoGen.fromModelNumber(fallbackModel),
-            rawRenderer = sysfsRaw ?: eglRaw ?: "Adreno (${soc.ifBlank { "Unknown SoC" }})",
-            socModel = soc,
-            pageSizeKb = pageSizeKb
-        )
         cachedGpu = result
         return result
     }
 
-    fun parseGpuString(raw: String, socModel: String = "", pageSizeKb: Int = 4): AdrenoGpu {
-        if (raw.contains("powervr", ignoreCase = true)) {
-            val ge = Regex("""(?i)\bGE(\d{4})\b""").find(raw)?.groupValues?.get(1)?.toIntOrNull()
-            return AdrenoGpu(
-                model = ge,
-                gen = AdrenoGen.ROGUE,
-                rawRenderer = raw.trim(),
-                socModel = socModel,
-                pageSizeKb = pageSizeKb
-            )
-        }
-        val match = MODEL_REGEX.find(raw)
-        val digits = match?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toIntOrNull()
-        val gen = AdrenoGen.fromModelNumber(digits)
-        return AdrenoGpu(
-            model = digits,
-            gen = gen,
+    fun parseGpuString(raw: String, socModel: String = "", pageSizeKb: Int = 4): PowerVrGpu {
+        val isPowerVr = raw.contains("powervr", ignoreCase = true)
+        val model = GE_REGEX.find(raw)?.groupValues?.get(1)?.toIntOrNull()
+        return PowerVrGpu(
+            model = model,
+            gen = if (isPowerVr) GpuGen.ROGUE else GpuGen.UNKNOWN,
             rawRenderer = raw.trim(),
             socModel = socModel,
             pageSizeKb = pageSizeKb
         )
-    }
-
-    private fun readSysfsGpuModel(): String? {
-        val candidates = listOf(
-            "/sys/class/kgsl/kgsl-3d0/gpu_model",
-            "/sys/devices/platform/kgsl-3d0.0/kgsl/kgsl-3d0/gpu_model"
-        )
-        for (path in candidates) {
-            try {
-                val file = File(path)
-                if (file.exists() && file.canRead()) {
-                    val text = file.readText().trim()
-                    if (text.isNotEmpty()) return text
-                }
-            } catch (_: Exception) {
-            }
-        }
-        return null
     }
 
     private fun queryGlRenderer(): String? {

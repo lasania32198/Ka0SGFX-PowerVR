@@ -24,7 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kaos.kaosgfx.domain.GameApp
-import dev.kaos.kaosgfx.drivers.AdrenoGpu
+import dev.kaos.kaosgfx.drivers.PowerVrGpu
 import dev.kaos.kaosgfx.privileged.ModePreference
 import dev.kaos.kaosgfx.privileged.OperatingMode
 import dev.kaos.kaosgfx.privileged.RootStatus
@@ -39,7 +39,7 @@ import dev.kaos.kaosgfx.ui.theme.*
 fun GamesScreen(
     games: List<GameApp>,
     isLoading: Boolean,
-    detectedGpu: AdrenoGpu,
+    detectedGpu: PowerVrGpu,
     operatingMode: OperatingMode,
     rootStatus: RootStatus,
     shizukuState: ShizukuState,

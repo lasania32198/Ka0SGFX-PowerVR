@@ -33,7 +33,7 @@ data class GameApp(
 class GameScanner(private val context: Context) {
 
     companion object {
-        private const val BOOTSTRAP_FACTORY = "dev.kaos.kaosgfx.bootstrap.TurnipAppComponentFactory"
+        private const val BOOTSTRAP_FACTORY = "dev.kaos.kaosgfx.bootstrap.PowerVrAppComponentFactory"
 
         val DENYLIST = mapOf(
             "com.miHoYo.GenshinImpact" to "Competitive / Anti-Cheat: Genshin Impact",

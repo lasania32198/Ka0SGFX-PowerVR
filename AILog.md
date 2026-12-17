@@ -39,7 +39,7 @@ KaosGFX (`dev.kaos.kaosgfx`) is an open-source, non-root graphics driver manager
 6. **Cross-Process Driver Staging Architecture**:
    - Android isolates application private directories (`/data/user/0/<pkg>` mode 700 owned by `u0_aXXX`).
    - ADB shell (UID 2000) and the KaosGFX Manager app cannot directly write to a retail game's `/data/user/0/<pkg>` directory.
-   - Solution: Drivers are staged to external storage `/sdcard/Android/data/<pkg>/files/kaosgfx/` (accessible to shell via `ext_data_rw` and accessible to the target app without permissions). `TurnipAppComponentFactory` in-process code copies the driver into internal executable storage (`aInfo.dataDir + "/files/turnip/"`) and loads it via `adrenotools_open_libvulkan`.
+   - Solution: Drivers are staged to external storage `/sdcard/Android/data/<pkg>/files/kaosgfx/` (accessible to shell via `ext_data_rw` and accessible to the target app without permissions). `PowerVrAppComponentFactory` in-process code copies the driver into internal executable storage (`aInfo.dataDir + "/files/turnip/"`) and loads it via `adrenotools_open_libvulkan`.
 
 ---
 
@@ -51,11 +51,11 @@ KaosGFX (`dev.kaos.kaosgfx`) is an open-source, non-root graphics driver manager
 
 2. **Phase 1 Native Bridge & Bootstrap (`bridge/`, `bootstrap/`)**:
    - Created `bridge` module with `libkaosgfx_bridge.so` and `plt_hook.cpp`.
-   - Created `bootstrap` module with `TurnipAppComponentFactory.java` chaining to original `AppComponentFactory`, handling `extractNativeLibs="false"`, and implementing crash guard rollback.
+   - Created `bootstrap` module with `PowerVrAppComponentFactory.java` chaining to original `AppComponentFactory`, handling `extractNativeLibs="false"`, and implementing crash guard rollback.
    - Configured `generateBootstrapDex` task packaging `classes.jar` from AAR dependencies (`bytehook` + `shadowhook`) into `bootstrap.dex` via D8.
 
 3. **Phase 2 Core APK Patcher Engine (`patcher/`)**:
-   - Implemented `ManifestPatcher.kt` parsing binary XML using ARSCLib, injecting `TurnipAppComponentFactory`, and backing up original factory to metadata.
+   - Implemented `ManifestPatcher.kt` parsing binary XML using ARSCLib, injecting `PowerVrAppComponentFactory`, and backing up original factory to metadata.
    - Implemented `ApkSignerUtil.kt` signing with v1+v2+v3 schemes and 16KB library page alignment (`-P 16`).
    - Implemented `ApkPatcherEngine.kt` allocating next DEX (`classesN.dex`), staging hook libraries (`lib/arm64-v8a/*.so`), stripping stale `META-INF`, and aligning `resources.arsc` uncompressed with 4-byte alignment using `ZipAligner.apkAligner()`.
    - Verified with unit tests and physical device installation.
@@ -137,10 +137,10 @@ KaosGFX (`dev.kaos.kaosgfx`) is an open-source, non-root graphics driver manager
     - *Fix*: In `PrivilegedService.kt`, staged the APKs into `/data/local/tmp/kaos_staging/` (which has context `u:object_r:shell_data_file:s0` and is world-readable by `system_server`) before executing `pm install`, then automatically cleaned up staging files upon completion.
 15. **Driver Packaging & Unpacking Across Storage Boundaries**:
     - *Error*: Custom Turnip driver binary (`libvulkan_freedreno.so`) was missing inside `/data/user/0/<pkg>/files/turnip/` because Shizuku stages driver zips to external storage (`/sdcard/Android/data/<pkg>/files/kaosgfx/driver.zip`) and Android enforces W^X (`noexec`) on external storage.
-    - *Fix*: Added automated driver download in `PatchOrchestrator.kt`, enhanced `TurnipAppComponentFactory.java` to inspect both external and internal staging paths, extract `driver.zip` into `files/turnip/` on first launch inside the app's own security context, and mark extracted `.so` files executable.
+    - *Fix*: Added automated driver download in `PatchOrchestrator.kt`, enhanced `PowerVrAppComponentFactory.java` to inspect both external and internal staging paths, extract `driver.zip` into `files/turnip/` on first launch inside the app's own security context, and mark extracted `.so` files executable.
 16. **Pipeline Visibility & Real-time Verification**:
     - *Feature*: Added multi-layer verification for active custom driver pipelines:
-      1. On-Screen Startup Toast: Injected `TurnipAppComponentFactory` automatically displays a confirmation toast (`🎮 KaosGFX: Turnip Pipeline Active (<driver_name>)`) when the game starts.
+      1. On-Screen Startup Toast: Injected `PowerVrAppComponentFactory` automatically displays a confirmation toast (`🎮 KaosGFX: Turnip Pipeline Active (<driver_name>)`) when the game starts.
       2. In-App Live Pipeline Status: `GameDetailSheet.kt` monitors the live process state (`Running (PID: ...)` vs `Idle`) via Shizuku.
       3. Live Logcat Stream: Added `Inspect Live Pipeline Logs` dialog directly in `GameDetailSheet.kt` powered by privileged `getPipelineLogs` AIDL call filtering `KaosGFX-Bootstrap`, `KaosGFX-Bridge`, `KaosGFX-PLTHook`, `Turnip`, and `vulkan`.
 17. **App Listing & Game Detection Criteria**:
@@ -150,10 +150,10 @@ KaosGFX (`dev.kaos.kaosgfx`) is an open-source, non-root graphics driver manager
     - *Issue*: Long catalog driver lists required excessive scrolling to reach the ANGLE toggle and action buttons.
     - *Fix*: Reorganized `GameDetailSheet.kt` to place the "Enable ANGLE" toggle, "Update / Patch Custom Driver" button, and "Restore to Stock" button right at the top directly under the header/status card. Added an active driver summary card and an instant driver search bar filtering by name, version, author, and library name.
 19. **Complete Stock Restoration Engine**:
-    - *Issue*: "Restore to Stock Configuration" was passing `null` for `originalApk`, merely resetting ANGLE and leaving the patched APK with `TurnipAppComponentFactory` installed on the device.
+    - *Issue*: "Restore to Stock Configuration" was passing `null` for `originalApk`, merely resetting ANGLE and leaving the patched APK with `PowerVrAppComponentFactory` installed on the device.
     - *Fix*: Implemented end-to-end stock restoration in `PatchOrchestrator.kt`, `ApkPatcherEngine.kt`, and `ManifestPatcher.kt`:
       1. Pre-patch stock backup: `patchAndInstallGame` now creates a pristine backup of `base.apk` at `${packageName}-stock.apk` before patching.
-      2. Dynamic unpatch fallback: If no prior stock backup exists on disk, `unpatchBaseApk` reverses the binary XML modifications (removing `TurnipAppComponentFactory` and restoring any original factory), deletes the injected bootstrap DEX and the 7 native hook libraries, and signs the restored APK.
+      2. Dynamic unpatch fallback: If no prior stock backup exists on disk, `unpatchBaseApk` reverses the binary XML modifications (removing `PowerVrAppComponentFactory` and restoring any original factory), deletes the injected bootstrap DEX and the 7 native hook libraries, and signs the restored APK.
       3. Complete cleanup: Installs the stock APK via privileged installer, removes staged driver files from `/sdcard/Android/data/<pkg>/files/kaosgfx`, resets ANGLE routing, force-stops the app, and triggers a full game list refresh.
 20. **Unified Shared Download Storage for Driver Archives & Cross-Process Staging**:
     - *Issue*: `DriverDownloader.kt`, `DriverManager.kt`, and `DriverCatalogRepository.kt` previously stored driver archives in internal private app storage (`/data/user/0/dev.kaos.kaosgfx/files/drivers/`). Because Shizuku's `PrivilegedService` executes under shell UID 2000, Android DAC / SELinux boundaries (`0700` owned by app UID `u0_a304`) prevented UID 2000 from reading the driver `.zip` when staging to `/sdcard/Android/data/<pkg>/files/kaosgfx/driver.zip`.
@@ -176,10 +176,10 @@ KaosGFX (`dev.kaos.kaosgfx`) is an open-source, non-root graphics driver manager
       2. Added built-in catalog definitions for MrPurple (T30, T29, T28) and K11MCH1 (v840, v837), and guaranteed that `getInstalledDrivers()` from `/sdcard/Download/KaosGFX/` are always merged into the catalog.
       3. Completely redesigned VKProbe's UI with a high-contrast status dashboard displaying the active Vulkan device name, driver name, driver info, Vulkan API version, driver ID, and an unmistakable badge: `[🟢 CUSTOM TURNIP DRIVER ACTIVE]` or `[⚪ STOCK SYSTEM DRIVER ACTIVE (Qualcomm Adreno)]`. Added a "Re-scan Active Driver" button so users can instantly verify driver changes after patching.
 24. **Driver Dynamic Library Auto-Discovery & Zero-Hardcoding Pipeline**:
-    - *Issue*: Custom driver zip packages use varying library names inside their archives (`vulkan.purple.so` for MrPurple T30, `vulkan.adreno.so` for Qualcomm 840, `libvulkan_freedreno.so` for Banners). Because the catalog previously defaulted `libraryName` to `libvulkan_freedreno.so`, `TurnipAppComponentFactory` failed to find `libvulkan_freedreno.so` inside the extracted directory and fell back to loading the stale test driver (`files/turnip/libvulkan_freedreno.so`).
+    - *Issue*: Custom driver zip packages use varying library names inside their archives (`vulkan.purple.so` for MrPurple T30, `vulkan.adreno.so` for Qualcomm 840, `libvulkan_freedreno.so` for Banners). Because the catalog previously defaulted `libraryName` to `libvulkan_freedreno.so`, `PowerVrAppComponentFactory` failed to find `libvulkan_freedreno.so` inside the extracted directory and fell back to loading the stale test driver (`files/turnip/libvulkan_freedreno.so`).
     - *Fix*:
       1. Updated `DriverManager.kt` `buildConfigJson` to inspect `meta.json` from the local driver zip on disk and write the exact `libraryName` into `kaosgfx_driver_config.json`.
-      2. Updated `TurnipAppComponentFactory.java` to inspect `meta.json` inside `driverDir` and dynamically autodetect any valid `.so` library, removing the stale fallback.
+      2. Updated `PowerVrAppComponentFactory.java` to inspect `meta.json` inside `driverDir` and dynamically autodetect any valid `.so` library, removing the stale fallback.
       3. Rebuilt `bootstrap.dex` with D8 and updated `PatchOrchestrator.kt` stock APK backup logic.
       4. Installed official Sascha Willems **Vulkan Hardware Capability Viewer** (`de.saschawillems.vulkancapsviewer`) on device as an independent industry benchmark tool.
 
@@ -195,7 +195,7 @@ KaosGFX (`dev.kaos.kaosgfx`) is an open-source, non-root graphics driver manager
       4. Stale Injected DEX Shadowing: `PatchOrchestrator.kt` previously passed `baseApk` (the currently installed, already-patched APK) into `ApkPatcherEngine.patchBaseApk` instead of the pristine `stockBackup`. Each successive patch appended a new DEX (`classes2.dex`, `classes3.dex`, `classes4.dex`, `classes5.dex`). Because ART/Dalvik classloaders load classes from the first DEX in order, the original stale `classes2.dex` (which lacked `/data/local/tmp` lookups) permanently shadowed the newer DEXes.
     - *Fix Implemented*:
       1. Updated `PrivilegedService.kt` to stage `driver.zip` and `kaosgfx_driver_config.json` to `/data/local/tmp/kaosgfx/<packageName>/` with full world-readable permissions (`chmod -R 777`). Untrusted app domains have verified read access to `/data/local/tmp`.
-      2. Updated `TurnipAppComponentFactory.java` to evaluate `/data/local/tmp/kaosgfx/<packageName>/` as the primary configuration and driver zip candidate, unpacking into the app's internal executable storage (`aInfo.dataDir + "/files/turnip/<driverId>"`), where `dlopen` has complete `r-x` permissions.
+      2. Updated `PowerVrAppComponentFactory.java` to evaluate `/data/local/tmp/kaosgfx/<packageName>/` as the primary configuration and driver zip candidate, unpacking into the app's internal executable storage (`aInfo.dataDir + "/files/turnip/<driverId>"`), where `dlopen` has complete `r-x` permissions.
       3. Updated `PatchOrchestrator.kt` to always patch from the pristine `stockBackup` rather than an already patched APK, preventing DEX accumulation.
       4. Updated `ApkPatcherEngine.kt` so that if an already-patched APK is encountered, it replaces the existing injected DEX instead of compounding additional DEX files.
       5. Updated VKProbe's `MainActivity.kt` config reader and `PatchOrchestrator.kt` unpatcher to synchronize with `/data/local/tmp/kaosgfx/<packageName>/`.

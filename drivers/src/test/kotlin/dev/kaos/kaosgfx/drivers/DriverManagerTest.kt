@@ -9,18 +9,18 @@ class DriverManagerTest {
     @Test
     fun testBuildConfigJson() {
         val driver = DriverMetadata(
-            id = "test_turnip_25",
-            name = "Turnip Test 25",
+            id = "test_powervr_1",
+            name = "PowerVR Test 1",
             version = "25.0",
             author = "Tester",
             downloadUrl = "https://example.com/driver.zip",
             fileName = "driver.zip",
-            libraryName = "libvulkan_freedreno.so"
+            libraryName = "libvulkan_ge8322.so"
         )
 
         // Test manual config format
         val targetPkg = "com.example.game"
-        val expectedDir = "/data/user/0/$targetPkg/files/turnip/${driver.id}"
+        val expectedDir = "/data/user/0/$targetPkg/files/powervr/${driver.id}"
 
         val config = DriverConfig(
             driverDir = expectedDir,
@@ -29,26 +29,26 @@ class DriverManagerTest {
         )
 
         assertEquals(expectedDir, config.driverDir)
-        assertEquals("libvulkan_freedreno.so", config.driverName)
+        assertEquals("libvulkan_ge8322.so", config.driverName)
         assertTrue(config.enableAngle)
     }
 
     @Test
     fun testDriverModelsSerialization() {
         val driver = DriverMetadata(
-            id = "banners_turnip",
-            name = "Banners Turnip",
+            id = "powervr_test",
+            name = "PowerVR Test",
             version = "v25.0.0",
             author = "The412Banner",
             downloadUrl = "https://github.com/...",
-            fileName = "turnip.zip",
-            libraryName = "libvulkan_freedreno.so"
+            fileName = "powervr.zip",
+            libraryName = "libvulkan_ge8322.so"
         )
 
         val jsonFormat = kotlinx.serialization.json.Json { encodeDefaults = true }
         val json = jsonFormat.encodeToString(DriverMetadata.serializer(), driver)
-        assertTrue(json.contains("banners_turnip"))
-        assertTrue(json.contains("libvulkan_freedreno.so"))
+        assertTrue(json.contains("powervr_test"))
+        assertTrue(json.contains("libvulkan_ge8322.so"))
 
         val decoded = jsonFormat.decodeFromString(DriverMetadata.serializer(), json)
         assertEquals(driver.id, decoded.id)

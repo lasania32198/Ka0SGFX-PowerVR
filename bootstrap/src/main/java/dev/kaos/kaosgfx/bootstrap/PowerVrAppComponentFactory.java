@@ -22,7 +22,7 @@ import java.util.Enumeration;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-public class TurnipAppComponentFactory extends AppComponentFactory {
+public class PowerVrAppComponentFactory extends AppComponentFactory {
     private static final String TAG = "KaosGFX-Bootstrap";
     private static final String META_ORIGINAL_FACTORY = "dev.kaos.kaosgfx.ORIGINAL_APP_COMPONENT_FACTORY";
     private static final String CONFIG_FILE_NAME = "kaosgfx_driver_config.json";
@@ -30,7 +30,7 @@ public class TurnipAppComponentFactory extends AppComponentFactory {
     private static AppComponentFactory sOriginalFactory = null;
     private static boolean sInitialized = false;
     private static boolean sPipelineActive = false;
-    private static String sActiveDriverName = "Turnip Freedreno";
+    private static String sActiveDriverName = "PowerVR GE8322";
     private static boolean sToastShown = false;
 
     public static native boolean nativeInit(
@@ -53,7 +53,7 @@ public class TurnipAppComponentFactory extends AppComponentFactory {
             return;
         }
 
-        Log.i(TAG, "TurnipAppComponentFactory early init for: " + aInfo.packageName);
+        Log.i(TAG, "PowerVrAppComponentFactory early init for: " + aInfo.packageName);
         Log.i(TAG, "  dataDir: " + aInfo.dataDir);
         Log.i(TAG, "  nativeLibraryDir: " + aInfo.nativeLibraryDir);
         Log.i(TAG, "  sourceDir: " + aInfo.sourceDir);
@@ -107,7 +107,7 @@ public class TurnipAppComponentFactory extends AppComponentFactory {
                 File chosen = null;
                 for (File f : soFiles) {
                     String n = f.getName().toLowerCase();
-                    if (n.startsWith("vulkan") || n.contains("freedreno") || n.contains("adreno") || n.contains("turnip") || n.contains("gsl")) {
+                    if (n.startsWith("vulkan") || n.contains("ge8322") || n.contains("powervr") || n.contains("libvulkan")) {
                         chosen = f;
                         break;
                     }
@@ -344,9 +344,9 @@ public class TurnipAppComponentFactory extends AppComponentFactory {
 
                     if (driverName != null && !driverName.isEmpty()) {
                         if (driverId != null && !driverId.isEmpty()) {
-                            driverDir = new File(aInfo.dataDir, "files/turnip/" + driverId).getAbsolutePath();
+                            driverDir = new File(aInfo.dataDir, "files/powervr/" + driverId).getAbsolutePath();
                         } else if (driverDir == null || driverDir.isEmpty()) {
-                            driverDir = new File(aInfo.dataDir, "files/turnip").getAbsolutePath();
+                            driverDir = new File(aInfo.dataDir, "files/powervr").getAbsolutePath();
                         }
                         Log.i(TAG, "Loaded driver config from " + configFile.getAbsolutePath() + ": dir=" + driverDir + ", name=" + driverName + ", id=" + driverId);
                         return new DriverConfig(driverDir, driverName);
@@ -359,8 +359,8 @@ public class TurnipAppComponentFactory extends AppComponentFactory {
 
         // Fallback default
         return new DriverConfig(
-            new File(aInfo.dataDir, "files/turnip").getAbsolutePath(),
-            "libvulkan_freedreno.so"
+            new File(aInfo.dataDir, "files/powervr").getAbsolutePath(),
+            "libvulkan_ge8322.so"
         );
     }
 
@@ -431,7 +431,7 @@ public class TurnipAppComponentFactory extends AppComponentFactory {
                                 try {
                                     android.widget.Toast.makeText(
                                         activity.getApplicationContext(),
-                                        "🎮 KaosGFX: Turnip Pipeline Active (" + sActiveDriverName + ")",
+                                        "🎮 KaosGFX: PowerVR driver active (" + sActiveDriverName + ")",
                                         android.widget.Toast.LENGTH_LONG
                                     ).show();
                                 } catch (Throwable ignored) {}

@@ -366,7 +366,7 @@ bool init_hooks(void *vkHandle, const char *pkgDataDir, const char *pkgCodeDir) 
     bytehook_add_ignore("libhook_impl.so");
     bytehook_add_ignore("libshadowhook.so");
     bytehook_add_ignore("libbytehook.so");
-    bytehook_add_ignore("libvulkan_freedreno.so");
+    bytehook_add_ignore("libvulkan_ge8322.so");
 
     // 3. Initialize ByteHook in AUTOMATIC mode so newly loaded game libraries are hooked
     int bh_res = bytehook_init(BYTEHOOK_MODE_AUTOMATIC, true);

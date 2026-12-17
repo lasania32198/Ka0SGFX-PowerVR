@@ -19,7 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import dev.kaos.kaosgfx.drivers.AdrenoGpu
+import dev.kaos.kaosgfx.drivers.PowerVrGpu
 import dev.kaos.kaosgfx.drivers.CompatibilityStatus
 import dev.kaos.kaosgfx.drivers.DriverMetadata
 import dev.kaos.kaosgfx.drivers.DriverType
@@ -274,7 +274,7 @@ fun SimpleBadge(
 @Composable
 fun GpuSupportBadges(
     driver: DriverMetadata,
-    detectedGpu: AdrenoGpu,
+    detectedGpu: PowerVrGpu,
     modifier: Modifier = Modifier
 ) {
     val compat = driver.gpuSupport.isCompatibleWith(detectedGpu)
@@ -283,8 +283,8 @@ fun GpuSupportBadges(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Driver type badge (Mesa Turnip vs Qualcomm Blob)
-        val typeColor = if (driver.driverType == DriverType.QUALCOMM_BLOB) PrimaryBlue else PrimaryNeon
+        // Driver type badge
+        val typeColor = PrimaryNeon
         SimpleBadge(text = driver.driverType.label, color = typeColor)
 
         // GPU generation badges

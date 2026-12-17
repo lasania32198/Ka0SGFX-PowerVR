@@ -147,7 +147,7 @@ int hook_all_matching_libraries(
             strstr(name, "libmain_hook") != nullptr ||
             strstr(name, "libbytehook") != nullptr ||
             strstr(name, "libshadowhook") != nullptr ||
-            strstr(name, "libvulkan_freedreno") != nullptr ||
+            strstr(name, "libvulkan_ge8322") != nullptr ||
             strstr(name, "/system/bin/linker") != nullptr ||
             strstr(name, "libc.so") != nullptr ||
             strstr(name, "libdl.so") != nullptr) {

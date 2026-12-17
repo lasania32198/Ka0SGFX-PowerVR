@@ -12,11 +12,11 @@ data class DriverMetadata(
     val downloadUrl: String,
     val fileName: String,
     val fileSize: Long = 0L,
-    val libraryName: String = "libvulkan_freedreno.so",
+    val libraryName: String = "libvulkan_ge8322.so",
     val sourceRepo: String = "",
     val releaseDate: String = "",
     val gpuSupport: GpuSupport = GpuSupport(),
-    val driverType: DriverType = DriverType.TURNIP,
+    val driverType: DriverType = DriverType.POWERVR,
     var isInstalled: Boolean = false,
     var localPath: String? = null
 )

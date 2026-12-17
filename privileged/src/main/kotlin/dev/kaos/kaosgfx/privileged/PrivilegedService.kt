@@ -294,7 +294,7 @@ class PrivilegedService : IPrivilegedService.Stub() {
             // Do NOT use -t with -s: on Android, -t takes the last N lines of the ENTIRE system buffer BEFORE filtering!
             val cmd = listOf(
                 "logcat", "-d",
-                "-s", "KaosGFX-Bootstrap", "KaosGFX-Bridge", "KaosGFX-PLTHook", "Turnip", "freedreno", "vulkan", "Adreno", "MESA", "TU", "GraphicsEnvironment"
+                "-s", "KaosGFX-Bootstrap", "KaosGFX-Bridge", "KaosGFX-PLTHook", "vulkan", "PVR", "IMGGralloc", "GraphicsEnvironment"
             )
             val res = executeCommand(cmd)
             val allLines = res.stdout.lines().filter { it.isNotBlank() }

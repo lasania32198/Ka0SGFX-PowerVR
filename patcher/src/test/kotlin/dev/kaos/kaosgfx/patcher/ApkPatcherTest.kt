@@ -15,7 +15,7 @@ class ApkPatcherTest {
     @Test
     fun testPatchVkProbeApk() {
         val rootDir = File(".").canonicalFile.parentFile
-        val inputApk = File(rootDir, "spike/vkprobe/build/outputs/apk/debug/vkprobe-debug.apk")
+        val inputApk = File(rootDir, "build/test-input.apk")
         assertTrue("Input test APK must exist at ${inputApk.absolutePath}", inputApk.exists())
 
         val outputDir = File(rootDir, "patcher/build/test-outputs")
@@ -53,7 +53,7 @@ class ApkPatcherTest {
             val factoryAttr = app.searchAttributeByName("appComponentFactory")
             assertNotNull("appComponentFactory attribute must exist", factoryAttr)
             assertEquals(
-                "dev.kaos.kaosgfx.bootstrap.TurnipAppComponentFactory",
+                "dev.kaos.kaosgfx.bootstrap.PowerVrAppComponentFactory",
                 factoryAttr.valueAsString
             )
 

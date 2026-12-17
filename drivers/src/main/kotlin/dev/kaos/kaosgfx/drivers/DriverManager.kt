@@ -29,7 +29,7 @@ class DriverManager(private val context: Context) {
                 }
             } ?: return@withContext Result.failure(IllegalStateException("Cannot open input stream for URI: $uri"))
 
-            var libName = "libvulkan_freedreno.so"
+            var libName = "libvulkan_ge8322.so"
             var metaDesc = ""
             var metaName = fileName
             var metaVersion = "custom"
@@ -115,7 +115,7 @@ class DriverManager(private val context: Context) {
         }
 
         val config = DriverConfig(
-            driverDir = if (mode == "root") "/data/adb/kaosgfx/drivers/$targetPackage" else "/data/user/0/$targetPackage/files/turnip/${driver.id}",
+            driverDir = if (mode == "root") "/data/adb/kaosgfx/drivers/$targetPackage" else "/data/user/0/$targetPackage/files/powervr/${driver.id}",
             driverName = resolvedLibName,
             hookLibDir = "",
             enableAngle = enableAngle,

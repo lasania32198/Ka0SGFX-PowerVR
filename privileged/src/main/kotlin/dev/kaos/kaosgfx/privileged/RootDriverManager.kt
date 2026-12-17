@@ -240,7 +240,7 @@ class RootDriverManager(
     ): Result<CarrierInfo> = withContext(Dispatchers.IO) {
         val carrier = resolveCarrierPackage().getOrElse { return@withContext Result.failure(it) }
 
-        // 1. Extract the .so from the AdrenoTools / Turnip .zip into shared staging or world-readable cache
+        // 1. Extract the .so from the custom driver .zip into shared staging or world-readable cache
         val sharedDir = File("/sdcard/Download/KaosGFX")
         val extractedSo = if (sharedDir.exists() || sharedDir.mkdirs()) {
             File(sharedDir, ".root_staged_${packageName}_vulkan.so")
@@ -256,7 +256,7 @@ class RootDriverManager(
 
         // 2. Stage extracted .so to world-accessible path or copy directly via su from our app cache path.
         // Note: In Android's GraphicsEnvironment updatable-driver path, BOTH libvulkan.so and libEGL.so
-        // switch to the carrier's linker namespace. Since custom Turnip/AdrenoTools zips only ship a
+        // switch to the carrier's linker namespace. Since custom driver zips only ship a
         // Vulkan ICD (vulkan.*.so) and no standalone GLES driver, ANGLE must be enabled for opted-in
         // packages so libEGL.so routes OpenGL ES calls onto the custom Vulkan driver instead of aborting.
         val srcPath = extractedSo.absolutePath
@@ -276,13 +276,13 @@ class RootDriverManager(
             fi
 
             # Copy driver .so into per-app root store
-            cp "$srcPath" "$KAOS_ROOT_DIR/drivers/$packageName/vulkan.adreno.so"
-            chmod 755 "$KAOS_ROOT_DIR/drivers/$packageName/vulkan.adreno.so"
+            cp "$srcPath" "$KAOS_ROOT_DIR/drivers/$packageName/vulkan.sp9863a.so"
+            chmod 755 "$KAOS_ROOT_DIR/drivers/$packageName/vulkan.sp9863a.so"
 
             # Also prepare a live-gpu-driver compatible HAL override copy (same_process_hal_file)
-            cp "$srcPath" "$KAOS_ROOT_DIR/drivers/$packageName/hal_override/vulkan.adreno.so"
-            chmod 644 "$KAOS_ROOT_DIR/drivers/$packageName/hal_override/vulkan.adreno.so"
-            chcon u:object_r:same_process_hal_file:s0 "$KAOS_ROOT_DIR/drivers/$packageName/hal_override/vulkan.adreno.so" 2>/dev/null || true
+            cp "$srcPath" "$KAOS_ROOT_DIR/drivers/$packageName/hal_override/vulkan.sp9863a.so"
+            chmod 644 "$KAOS_ROOT_DIR/drivers/$packageName/hal_override/vulkan.sp9863a.so"
+            chcon u:object_r:same_process_hal_file:s0 "$KAOS_ROOT_DIR/drivers/$packageName/hal_override/vulkan.sp9863a.so" 2>/dev/null || true
 
             # Prepare carrier lib/arm64 directory (with overlay mount if carrier is on read-only /system)
             if [ "${carrier.requiresOverlayMount}" = "true" ]; then
@@ -298,7 +298,7 @@ class RootDriverManager(
             mkdir -p "${carrier.libArm64Dir}"
             rm -f "${carrier.libArm64Dir}/"*.so 2>/dev/null || true
             VK_HW=$(getprop ro.hardware.vulkan)
-            [ -z "${'$'}VK_HW" ] && VK_HW="adreno"
+            [ -z "${'$'}VK_HW" ] && VK_HW="sp9863a"
             BOARD_PLT=$(getprop ro.board.platform)
 
             cp -f "$srcPath" "${carrier.libArm64Dir}/vulkan.${'$'}VK_HW.so"
@@ -413,10 +413,10 @@ class RootDriverManager(
             else
                 # Another app is still opted in: ensure its staged driver is active in carrierLibDir
                 LAST_PKG=$(echo "${'$'}NEW_OPT_IN" | tr ',' '\n' | tail -n 1)
-                if [ -n "${'$'}LAST_PKG" ] && [ -f "$KAOS_ROOT_DIR/drivers/${'$'}LAST_PKG/vulkan.adreno.so" ] && [ -n "$carrierLibDir" ]; then
+                if [ -n "${'$'}LAST_PKG" ] && [ -f "$KAOS_ROOT_DIR/drivers/${'$'}LAST_PKG/vulkan.sp9863a.so" ] && [ -n "$carrierLibDir" ]; then
                     VK_HW=$(getprop ro.hardware.vulkan)
-                    [ -z "${'$'}VK_HW" ] && VK_HW="adreno"
-                    cp -f "$KAOS_ROOT_DIR/drivers/${'$'}LAST_PKG/vulkan.adreno.so" "$carrierLibDir/vulkan.${'$'}VK_HW.so"
+                    [ -z "${'$'}VK_HW" ] && VK_HW="sp9863a"
+                    cp -f "$KAOS_ROOT_DIR/drivers/${'$'}LAST_PKG/vulkan.sp9863a.so" "$carrierLibDir/vulkan.${'$'}VK_HW.so"
                     chown system:system "$carrierLibDir/vulkan.${'$'}VK_HW.so"
                     chmod 755 "$carrierLibDir/vulkan.${'$'}VK_HW.so"
                     chcon u:object_r:apk_data_file:s0 "$carrierLibDir/vulkan.${'$'}VK_HW.so" 2>/dev/null || true
@@ -512,7 +512,7 @@ class RootDriverManager(
         val takeCount = if (maxLines in 10..500) maxLines else 150
         val script = """
             PID=$(pidof "$packageName" 2>/dev/null | awk '{print ${'$'}1}')
-            OUT=$(logcat -d -s KaosGFX-Bootstrap KaosGFX-Bridge KaosGFX-PLTHook Turnip freedreno vulkan Adreno MESA TU GraphicsEnvironment | tail -n $takeCount)
+            OUT=$(logcat -d -s KaosGFX-Bootstrap KaosGFX-Bridge KaosGFX-PLTHook vulkan PVR IMGGralloc GraphicsEnvironment | tail -n $takeCount)
             if [ -n "${'$'}OUT" ]; then
                 echo "${'$'}OUT"
             elif [ -n "${'$'}PID" ]; then

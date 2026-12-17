@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.kaos.kaosgfx.drivers.AdrenoGpu
+import dev.kaos.kaosgfx.drivers.PowerVrGpu
 import dev.kaos.kaosgfx.drivers.CompatibilityStatus
 import dev.kaos.kaosgfx.drivers.DriverMetadata
 import dev.kaos.kaosgfx.drivers.DriverSource
@@ -35,7 +35,7 @@ import dev.kaos.kaosgfx.ui.theme.*
 fun CatalogScreen(
     drivers: List<DriverMetadata>,
     sources: List<DriverSource>,
-    detectedGpu: AdrenoGpu,
+    detectedGpu: PowerVrGpu,
     isLoading: Boolean,
     downloadingMap: Map<String, Int>, // driverId -> percent
     onRefresh: () -> Unit,
@@ -91,7 +91,7 @@ fun CatalogScreen(
                 title = {
                     Column {
                         Text("Driver Catalog", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = PrimaryNeon)
-                        Text("Mesa Turnip & Adreno Drivers • Filtered for ${detectedGpu.gen.label}", fontSize = 12.sp, color = TextSecondary)
+                        Text("PowerVR Rogue GE8322 drivers • Filtered for ${detectedGpu.gen.label}", fontSize = 12.sp, color = TextSecondary)
                     }
                 },
                 actions = {
@@ -250,7 +250,7 @@ fun CatalogScreen(
 @Composable
 fun DriverCatalogCard(
     driver: DriverMetadata,
-    detectedGpu: AdrenoGpu,
+    detectedGpu: PowerVrGpu,
     downloadProgress: Int?,
     onDownload: () -> Unit,
     modifier: Modifier = Modifier

@@ -19,11 +19,7 @@ class DriverCatalogRepository(private val context: Context) {
         private const val USER_AGENT = "KaosGFX-DriverCatalog/1.0"
 
         val DEFAULT_SOURCES = listOf(
-            DriverSource("banners", "Banners Turnip", "The412Banner", "Banners-Turnip"),
-            DriverSource("k11mch1", "K11MCH1 Drivers", "K11MCH1", "AdrenoToolsDrivers"),
-            DriverSource("whitebelyash", "Whitebelyash Turnip", "whitebelyash", "AdrenoToolsDrivers"),
-            DriverSource("stevenmxz", "StevenMXZ Drivers", "StevenMXZ", "Adreno-Tools-Drivers"),
-            DriverSource("mrpurple", "MrPurple Turnip", "MrPurple666", "purple-turnip")
+            DriverSource("lasania", "PowerVR GE8322 drivers", "lasania32198", "Ka0SGFX-PowerVR")
         )
     }
 
@@ -205,12 +201,7 @@ class DriverCatalogRepository(private val context: Context) {
                 val id = "${source.id}_${tagName}_${fileName.substringBeforeLast(".")}"
                     .replace("[^a-zA-Z0-9._-]".toRegex(), "_")
 
-                // Infer libraryName based on filename or repo type
-                val inferredLibName = if (fileName.contains("adreno", ignoreCase = true) && !fileName.contains("turnip", ignoreCase = true)) {
-                    "vkgsl.so"
-                } else {
-                    "libvulkan_freedreno.so"
-                }
+                val inferredLibName = "libvulkan_ge8322.so"
 
                 val gpuSupport = GpuSupportParser.parse(
                     assetName = fileName,
@@ -281,7 +272,7 @@ class DriverCatalogRepository(private val context: Context) {
             var metaDesc = ""
             var metaVersion = "local"
             var metaAuthor = "Custom / Installed"
-            var metaLib = "libvulkan_freedreno.so"
+            var metaLib = "libvulkan_ge8322.so"
             try {
                 java.util.zip.ZipFile(file).use { zip ->
                     val entry = zip.getEntry("meta.json")
@@ -333,167 +324,17 @@ class DriverCatalogRepository(private val context: Context) {
     private fun getBuiltinCatalog(): List<DriverMetadata> {
         return listOf(
             DriverMetadata(
-                id = "stevenmxz_v27.0.0-R1_Turnip_Gen8_V38",
-                name = "Mesa Turnip driver v27.0.0-R1 (Gen 8 V38) - Turnip_Gen8_V38.zip",
-                version = "v27.0.0-R1",
-                author = "StevenMXZ",
-                description = "Turnip driver built from latest mesa commit for A8xx GPUs (a840, a830, a829, a825, 810).",
-                downloadUrl = "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v27.0.0-R1/Turnip_Gen8_V38.zip",
-                fileName = "Turnip_Gen8_V38.zip",
-                fileSize = 2784405L,
-                libraryName = "libvulkan_freedreno.so",
-                sourceRepo = "StevenMXZ/Adreno-Tools-Drivers",
-                gpuSupport = GpuSupport(
-                    supportedGens = setOf(AdrenoGen.A8XX),
-                    specificModels = setOf(810, 825, 829, 830, 840),
-                    confidence = SupportConfidence.EXPLICIT,
-                    note = "Adreno 8xx (Gen 8) Turnip build"
-                ),
-                driverType = DriverType.TURNIP
-            ),
-            DriverMetadata(
-                id = "banners_turnip_25.0.0_r12",
-                name = "Turnip Mesa 25.0.0 (Banners R12)",
-                version = "v25.0.0-r12",
-                author = "The412Banner",
-                description = "Optimized Mesa Turnip driver for Adreno 7xx/6xx with Android 15/16 support.",
-                downloadUrl = "https://github.com/The412Banner/Banners-Turnip/releases/download/v25.0.0-r12/turnip_25.0.0_r12.zip",
-                fileName = "turnip_25.0.0_r12.zip",
-                fileSize = 14500000L,
-                libraryName = "libvulkan_freedreno.so",
-                sourceRepo = "The412Banner/Banners-Turnip",
-                gpuSupport = GpuSupport(
-                    supportedGens = setOf(AdrenoGen.A6XX, AdrenoGen.A7XX),
-                    confidence = SupportConfidence.EXPLICIT,
-                    note = "Adreno 6xx & 7xx build"
-                ),
-                driverType = DriverType.TURNIP
-            ),
-            DriverMetadata(
-                id = "k11mch1_turnip_v24.3.0",
-                name = "Turnip v24.3.0-devel (K11MCH1)",
-                version = "v24.3.0",
-                author = "K11MCH1",
-                description = "Turnip Vulkan driver compiled with aggressive performance optimizations.",
-                downloadUrl = "https://github.com/K11MCH1/AdrenoToolsDrivers/releases/download/v24.3.0/turnip-v24.3.0.zip",
-                fileName = "turnip-v24.3.0.zip",
-                fileSize = 13800000L,
-                libraryName = "libvulkan_freedreno.so",
-                sourceRepo = "K11MCH1/AdrenoToolsDrivers",
-                gpuSupport = GpuSupport(
-                    supportedGens = setOf(AdrenoGen.A6XX, AdrenoGen.A7XX),
-                    confidence = SupportConfidence.TENTATIVE,
-                    note = "Pre-Gen8 Turnip build (A6xx/A7xx)"
-                ),
-                driverType = DriverType.TURNIP
-            ),
-            DriverMetadata(
-                id = "whitebelyash_turnip_mesa_24.2",
-                name = "Turnip Mesa 24.2.0 (Whitebelyash)",
-                version = "v24.2.0",
-                author = "whitebelyash",
-                description = "Turnip driver with Adreno 750 / Snapdragon 8 Gen 3 pipeline bug fixes.",
-                downloadUrl = "https://github.com/whitebelyash/AdrenoToolsDrivers/releases/download/v24.2.0/turnip-mesa-24.2.0.zip",
-                fileName = "turnip-mesa-24.2.0.zip",
-                fileSize = 14200000L,
-                libraryName = "libvulkan_freedreno.so",
-                sourceRepo = "whitebelyash/AdrenoToolsDrivers",
-                gpuSupport = GpuSupport(
-                    supportedGens = setOf(AdrenoGen.A7XX),
-                    confidence = SupportConfidence.EXPLICIT,
-                    note = "Adreno 7xx build"
-                ),
-                driverType = DriverType.TURNIP
-            ),
-            DriverMetadata(
-                id = "mrpurple_vturnip_mrpurple_T30-toasted.adpkg_turnip_mrpurple_T30-toasted.adpkg",
-                name = "turnip_mrpurple_T30-toasted.adpkg - turnip_mrpurple_T30-toasted.adpkg.zip",
-                version = "vturnip_mrpurple_T30-toasted.adpkg",
-                author = "MrPurple666",
-                description = "Unified: A6XX, A7XX, A8XX. Turnip Mesa T30 driver with optimized pipeline support.",
-                downloadUrl = "https://github.com/MrPurple666/purple-turnip/releases/download/vturnip_mrpurple_T30-toasted.adpkg/turnip_mrpurple_T30-toasted.adpkg.zip",
-                fileName = "turnip_mrpurple_T30-toasted.adpkg.zip",
-                fileSize = 3713730L,
-                libraryName = "libvulkan_freedreno.so",
-                sourceRepo = "MrPurple666/purple-turnip",
-                gpuSupport = GpuSupport(
-                    supportedGens = setOf(AdrenoGen.A6XX, AdrenoGen.A7XX, AdrenoGen.A8XX),
-                    confidence = SupportConfidence.EXPLICIT,
-                    note = "Unified A6xx, A7xx, A8xx build"
-                ),
-                driverType = DriverType.TURNIP
-            ),
-            DriverMetadata(
-                id = "mrpurple_vturnip_mrpurple_T29-toasted.adpkg_turnip_mrpurple_T29-toasted.adpkg",
-                name = "turnip_mrpurple_T29-toasted.adpkg - turnip_mrpurple_T29-toasted.adpkg.zip",
-                version = "vturnip_mrpurple_T29-toasted.adpkg",
-                author = "MrPurple666",
-                description = "Unified: A6XX, A7XX, A8XX. Turnip Mesa T29 driver with optimized pipeline support.",
-                downloadUrl = "https://github.com/MrPurple666/purple-turnip/releases/download/vturnip_mrpurple_T29-toasted.adpkg/turnip_mrpurple_T29-toasted.adpkg.zip",
-                fileName = "turnip_mrpurple_T29-toasted.adpkg.zip",
-                fileSize = 3680000L,
-                libraryName = "libvulkan_freedreno.so",
-                sourceRepo = "MrPurple666/purple-turnip",
-                gpuSupport = GpuSupport(
-                    supportedGens = setOf(AdrenoGen.A6XX, AdrenoGen.A7XX, AdrenoGen.A8XX),
-                    confidence = SupportConfidence.EXPLICIT,
-                    note = "Unified A6xx, A7xx, A8xx build"
-                ),
-                driverType = DriverType.TURNIP
-            ),
-            DriverMetadata(
-                id = "mrpurple_vturnip_mrpurple_T28-toasted.adpkg_turnip_mrpurple_T28-toasted.adpkg",
-                name = "turnip_mrpurple_T28-toasted.adpkg - turnip_mrpurple_T28-toasted.adpkg.zip",
-                version = "vturnip_mrpurple_T28-toasted.adpkg",
-                author = "MrPurple666",
-                description = "Unified: A6XX, A7XX, A8XX. Turnip Mesa T28 driver with optimized pipeline support.",
-                downloadUrl = "https://github.com/MrPurple666/purple-turnip/releases/download/vturnip_mrpurple_T28-toasted.adpkg/turnip_mrpurple_T28-toasted.adpkg.zip",
-                fileName = "turnip_mrpurple_T28-toasted.adpkg.zip",
-                fileSize = 3650000L,
-                libraryName = "libvulkan_freedreno.so",
-                sourceRepo = "MrPurple666/purple-turnip",
-                gpuSupport = GpuSupport(
-                    supportedGens = setOf(AdrenoGen.A6XX, AdrenoGen.A7XX, AdrenoGen.A8XX),
-                    confidence = SupportConfidence.EXPLICIT,
-                    note = "Unified A6xx, A7xx, A8xx build"
-                ),
-                driverType = DriverType.TURNIP
-            ),
-            DriverMetadata(
-                id = "k11mch1_v840_Qualcomm_840_adpkg",
-                name = "Qualcomm Driver v840 - Qualcomm_840_adpkg.zip",
-                version = "v840",
-                author = "K11MCH1",
-                description = "Stock Qualcomm Proprietary Adreno Driver v840 package.",
-                downloadUrl = "https://github.com/K11MCH1/AdrenoToolsDrivers/releases/download/v840/Qualcomm_840_adpkg.zip",
-                fileName = "Qualcomm_840_adpkg.zip",
-                fileSize = 17385120L,
-                libraryName = "vkgsl.so",
-                sourceRepo = "K11MCH1/AdrenoToolsDrivers",
-                gpuSupport = GpuSupport(
-                    supportedGens = setOf(AdrenoGen.A7XX, AdrenoGen.A8XX),
-                    confidence = SupportConfidence.TENTATIVE,
-                    note = "Qualcomm v840 blob"
-                ),
-                driverType = DriverType.QUALCOMM_BLOB
-            ),
-            DriverMetadata(
-                id = "k11mch1_v837_Qualcomm_837_adpkg",
-                name = "Qualcomm Driver v837 - Qualcomm_837_adpkg.zip",
-                version = "v837",
-                author = "K11MCH1",
-                description = "Stock Qualcomm Proprietary Adreno Driver v837 package.",
-                downloadUrl = "https://github.com/K11MCH1/AdrenoToolsDrivers/releases/download/v837/Qualcomm_837_adpkg.zip",
-                fileName = "Qualcomm_837_adpkg.zip",
-                fileSize = 17200000L,
-                libraryName = "vkgsl.so",
-                sourceRepo = "K11MCH1/AdrenoToolsDrivers",
-                gpuSupport = GpuSupport(
-                    supportedGens = setOf(AdrenoGen.A7XX, AdrenoGen.A8XX),
-                    confidence = SupportConfidence.TENTATIVE,
-                    note = "Qualcomm v837 blob"
-                ),
-                driverType = DriverType.QUALCOMM_BLOB
+                id = "lasania_ge8322_v4",
+                name = "PowerVR Rogue GE8322 (DDK 24.2, patched v4) - PowerVR-GE8322-patched-v4.zip",
+                version = "v4",
+                author = "lasania32198",
+                description = "Stock PowerVR Vulkan HAL, binary-patched: queue-submit and render-pass crash fixes, indirect draws hidden, emulated custom border colors.",
+                downloadUrl = "https://raw.githubusercontent.com/lasania32198/Ka0SGFX-PowerVR/main/drivers-pkg/PowerVR-GE8322-patched-v4.zip",
+                fileName = "PowerVR-GE8322-patched-v4.zip",
+                fileSize = 1410433L,
+                libraryName = "libvulkan_ge8322.so",
+                sourceRepo = "lasania32198/Ka0SGFX-PowerVR",
+                driverType = DriverType.POWERVR
             )
         )
     }

@@ -19,7 +19,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.kaos.kaosgfx.drivers.AdrenoGpu
+import dev.kaos.kaosgfx.drivers.PowerVrGpu
 import dev.kaos.kaosgfx.privileged.ModePreference
 import dev.kaos.kaosgfx.privileged.OperatingMode
 import dev.kaos.kaosgfx.privileged.PrivilegedClient
@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiagnosticsScreen(
-    detectedGpu: AdrenoGpu,
+    detectedGpu: PowerVrGpu,
     operatingMode: OperatingMode,
     rootStatus: RootStatus,
     shizukuState: ShizukuState,
@@ -84,7 +84,7 @@ fun DiagnosticsScreen(
                     DiagRow("SoC Model", detectedGpu.socModel.ifBlank { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else Build.HARDWARE })
                     DiagRow("GPU Model", detectedGpu.displayName)
                     DiagRow("GPU Generation", detectedGpu.gen.label)
-                    DiagRow("Raw KGSL / GL Renderer", detectedGpu.rawRenderer)
+                    DiagRow("Raw GL Renderer", detectedGpu.rawRenderer)
                     DiagRow("Android OS", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                     DiagRow("Kernel Page Size", "${detectedGpu.pageSizeKb * 1024} bytes (${detectedGpu.pageSizeKb} KB)")
                     DiagRow("ABI Support", Build.SUPPORTED_ABIS.joinToString(", "))
@@ -128,7 +128,7 @@ fun DiagnosticsScreen(
                         if (operatingMode == OperatingMode.ROOT) {
                             "Zero-Patch GraphicsEnvironment Carrier + Linker Namespace Unload"
                         } else {
-                            "In-Process Bootstrap (TurnipAppComponentFactory + PLT Hook)"
+                            "In-Process Bootstrap (PowerVrAppComponentFactory + PLT Hook)"
                         }
                     )
 

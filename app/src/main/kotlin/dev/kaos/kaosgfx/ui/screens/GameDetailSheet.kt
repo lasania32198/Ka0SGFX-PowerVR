@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import dev.kaos.kaosgfx.domain.GameApp
-import dev.kaos.kaosgfx.drivers.AdrenoGpu
+import dev.kaos.kaosgfx.drivers.PowerVrGpu
 import dev.kaos.kaosgfx.drivers.CompatibilityStatus
 import dev.kaos.kaosgfx.drivers.DriverMetadata
 import dev.kaos.kaosgfx.privileged.PrivilegedClient
@@ -56,7 +56,7 @@ private fun extractJsonField(json: String, field: String): String? {
 fun GameDetailSheet(
     game: GameApp,
     availableDrivers: List<DriverMetadata>,
-    detectedGpu: AdrenoGpu,
+    detectedGpu: PowerVrGpu,
     isRootMode: Boolean = false,
     privilegedClient: PrivilegedClient? = null,
     onDismiss: () -> Unit,
@@ -320,7 +320,7 @@ fun GameDetailSheet(
                                 text = if (game.isRootActive) {
                                     "Bootstrap: GraphicsEnvironment Carrier (${activeCarrier.ifBlank { "ro.gfx.driver.0" }})\nEngine: Native Linker Namespace Unload + Custom Vulkan HAL (Zero APK Patch)"
                                 } else {
-                                    "Bootstrap: TurnipAppComponentFactory (Injected)\nEngine: libadrenotools + In-process PLT Interceptor"
+                                    "Bootstrap: PowerVrAppComponentFactory (Injected)\nEngine: libadrenotools + In-process PLT Interceptor"
                                 },
                                 fontSize = 12.sp,
                                 color = TextSecondary,
@@ -359,7 +359,7 @@ fun GameDetailSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Enable ANGLE for OpenGL ES", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = TextPrimary)
-                            Text("Translates OpenGL ES calls to Vulkan through ANGLE runtime (Native Adreno GLES used by default).", fontSize = 12.sp, color = TextSecondary)
+                            Text("Translates OpenGL ES calls to Vulkan through ANGLE runtime (Native PowerVR GLES used by default).", fontSize = 12.sp, color = TextSecondary)
                         }
                         Switch(
                             checked = enableAngle,
