@@ -11,7 +11,7 @@ Adreno/Turnip detection, catalogs and naming were removed.
    redirects `dlopen("libvulkan.so")` to the patched PowerVR HAL (libadrenotools namespace loader).
 
 ## Driver
-`drivers-pkg/PowerVR-GE8322-patched-v4.zip` is the patched stock DDK 24.2 HAL
+`drivers-pkg/PowerVR-GE8322-patched-v5.zip` is the patched stock DDK 24.2 HAL
 (render-pass UNUSED-attachment fix, queue-submit NULL timeline fix, indirect-draw features hidden,
 emulated `VK_EXT_custom_border_color`). Import it in the Drivers tab or use the built-in catalog entry.
 
