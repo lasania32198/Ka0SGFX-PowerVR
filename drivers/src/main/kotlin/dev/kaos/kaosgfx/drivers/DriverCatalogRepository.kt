@@ -331,7 +331,7 @@ class DriverCatalogRepository(private val context: Context) {
                 description = "Stock PowerVR Vulkan HAL, binary-patched: queue-submit and render-pass crash fixes, indirect draws hidden, emulated custom border colors.",
                 downloadUrl = "https://raw.githubusercontent.com/lasania32198/Ka0SGFX-PowerVR/main/drivers-pkg/PowerVR-GE8322-patched-v5.zip",
                 fileName = "PowerVR-GE8322-patched-v5.zip",
-                fileSize = 567418LL,
+                fileSize = 567418L,
                 libraryName = "libvulkan_ge8322.so",
                 sourceRepo = "lasania32198/Ka0SGFX-PowerVR",
                 driverType = DriverType.POWERVR
