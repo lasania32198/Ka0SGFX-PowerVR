@@ -397,7 +397,7 @@ fun GameDetailSheet(
                 ) {
                     Text(
                         buttonLabel,
-                        color = Color.Black,
+                        color = OnNeon,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )

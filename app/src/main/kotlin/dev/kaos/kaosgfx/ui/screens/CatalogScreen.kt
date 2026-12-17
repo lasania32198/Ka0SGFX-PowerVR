@@ -8,7 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -108,7 +108,7 @@ fun CatalogScreen(
             FloatingActionButton(
                 onClick = { filePicker.launch("application/zip") },
                 containerColor = PrimaryNeon,
-                contentColor = Color.Black
+                contentColor = OnNeon
             ) {
                 Icon(Icons.Default.FileOpen, contentDescription = "Import Driver ZIP")
             }
@@ -189,7 +189,7 @@ fun CatalogScreen(
                         label = { Text("All") },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = PrimaryNeon,
-                            selectedLabelColor = Color.Black
+                            selectedLabelColor = OnNeon
                         )
                     )
                 }
@@ -200,7 +200,7 @@ fun CatalogScreen(
                         label = { Text(source.name) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = PrimaryNeon,
-                            selectedLabelColor = Color.Black
+                            selectedLabelColor = OnNeon
                         )
                     )
                 }
@@ -235,15 +235,21 @@ fun CatalogScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 80.dp)
                 ) {
-                    itemsIndexed(filteredDrivers, key = { _, driver -> driver.id }) { index, driver ->
+                    items(
+                        items = filteredDrivers,
+                        key = { it.id },
+                        contentType = { "driver" }
+                    ) { driver ->
                         DriverCatalogCard(
                             driver = driver,
                             detectedGpu = detectedGpu,
                             downloadProgress = downloadingMap[driver.id],
                             onDownload = { onDownloadDriver(driver) },
-                            modifier = Modifier
-                                .animateItem(placementSpec = ExpressiveMotion.spatial())
-                                .expressiveEntrance(index)
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = null,
+                                fadeOutSpec = null,
+                                placementSpec = ExpressiveMotion.spatial()
+                            )
                         )
                     }
                 }
@@ -265,7 +271,6 @@ fun DriverCatalogCard(
         colors = CardDefaults.cardColors(containerColor = SurfaceDark),
         modifier = modifier
             .fillMaxWidth()
-            .expressivePress(0.97f)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -312,9 +317,9 @@ fun DriverCatalogCard(
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        Icon(Icons.Default.Download, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Download, contentDescription = null, tint = OnNeon, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Get", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Get", color = OnNeon, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.KaosGFX" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#0F1117</item>
-        <item name="android:navigationBarColor">#0F1117</item>
-        <item name="android:windowBackground">#0F1117</item>
+    <!-- DeviceDefault DayNight follows the system (Monet) palette for the window background
+         and bars before Compose draws its first frame. -->
+    <style name="Theme.KaosGFX" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

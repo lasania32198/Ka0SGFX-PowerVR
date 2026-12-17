@@ -38,6 +38,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Fetch Outfit font (Google Fonts, OFL)
+        run: |
+          mkdir -p app/src/main/res/font
+          curl -fL --retry 3 -o app/src/main/res/font/outfit.ttf \
+            "https://raw.githubusercontent.com/google/fonts/main/ofl/outfit/Outfit%5Bwght%5D.ttf"
+          ls -l app/src/main/res/font/outfit.ttf
+
       - name: Build
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 

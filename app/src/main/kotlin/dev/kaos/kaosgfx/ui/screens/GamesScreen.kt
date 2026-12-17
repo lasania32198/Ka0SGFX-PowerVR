@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -185,13 +185,19 @@ fun GamesScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    itemsIndexed(filteredGames, key = { _, game -> game.packageName }) { index, game ->
+                    items(
+                        items = filteredGames,
+                        key = { it.packageName },
+                        contentType = { "game" }
+                    ) { game ->
                         GameCard(
                             game = game,
                             onClick = { onSelectGame(game) },
-                            modifier = Modifier
-                                .animateItem(placementSpec = ExpressiveMotion.spatial())
-                                .expressiveEntrance(index)
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = null,
+                                fadeOutSpec = null,
+                                placementSpec = ExpressiveMotion.spatial()
+                            )
                         )
                     }
                 }
@@ -211,7 +217,6 @@ fun GameCard(
         colors = CardDefaults.cardColors(containerColor = SurfaceDark),
         modifier = modifier
             .fillMaxWidth()
-            .expressivePress()
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -219,10 +224,12 @@ fun GameCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // App Icon
-            val bmp = (game.icon as? BitmapDrawable)?.bitmap
-            if (bmp != null) {
+            val iconBitmap = remember(game.packageName, game.icon) {
+                (game.icon as? BitmapDrawable)?.bitmap?.asImageBitmap()
+            }
+            if (iconBitmap != null) {
                 Image(
-                    bitmap = bmp.asImageBitmap(),
+                    bitmap = iconBitmap,
                     contentDescription = null,
                     modifier = Modifier
                         .size(48.dp)

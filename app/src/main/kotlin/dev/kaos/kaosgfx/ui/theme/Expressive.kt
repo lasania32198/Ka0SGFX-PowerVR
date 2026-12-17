@@ -245,7 +245,7 @@ fun ExpressiveNavBar(
                     label = "navBg"
                 )
                 val tint by animateColorAsState(
-                    targetValue = if (selected) Color.Black else TextSecondary,
+                    targetValue = if (selected) OnNeon else TextSecondary,
                     animationSpec = ExpressiveMotion.effects(),
                     label = "navTint"
                 )
@@ -271,7 +271,7 @@ fun ExpressiveNavBar(
                     ) {
                         Text(
                             text = item.label,
-                            color = Color.Black,
+                            color = OnNeon,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             modifier = Modifier.padding(start = 8.dp)

@@ -146,7 +146,7 @@ fun DiagnosticsScreen(
                                 label = { Text(pref.label, fontSize = 11.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = PrimaryNeon,
-                                    selectedLabelColor = Color.Black
+                                    selectedLabelColor = OnNeon
                                 )
                             )
                         }
@@ -214,11 +214,11 @@ fun DiagnosticsScreen(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Icon(Icons.Default.BugReport, contentDescription = null, tint = Color.Black)
+                Icon(Icons.Default.BugReport, contentDescription = null, tint = OnNeon)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     if (isProbing) "Probing Subsystem..." else "Run Live Hardware & Root Probe",
-                    color = Color.Black,
+                    color = OnNeon,
                     fontWeight = FontWeight.Bold
                 )
             }

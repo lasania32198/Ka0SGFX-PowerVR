@@ -124,7 +124,7 @@ fun PrivilegeModeBanner(
                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryNeon),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Text("Switch to Root", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Switch to Root", color = OnNeon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -208,7 +208,7 @@ fun ShizukuBanner(
                     onClick = onRequestPermission,
                     colors = ButtonDefaults.buttonColors(containerColor = WarningOrange)
                 ) {
-                    Text(actionText, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(actionText, color = OnNeon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -256,7 +256,7 @@ fun StorageBanner(
                 onClick = onRequestPermission,
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryNeon)
             ) {
-                Text("Grant", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Grant", color = OnNeon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

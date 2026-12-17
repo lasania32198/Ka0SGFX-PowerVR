@@ -14,7 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +47,6 @@ import dev.kaos.kaosgfx.ui.screens.DiagnosticsScreen
 import dev.kaos.kaosgfx.ui.screens.GameDetailSheet
 import dev.kaos.kaosgfx.ui.screens.GamesScreen
 import dev.kaos.kaosgfx.ui.theme.BgDark
-import dev.kaos.kaosgfx.ui.theme.ExpressiveMotion
 import dev.kaos.kaosgfx.ui.theme.ExpressiveNavBar
 import dev.kaos.kaosgfx.ui.theme.ExpressiveNavItem
 import dev.kaos.kaosgfx.ui.theme.KaosGFXTheme
@@ -199,8 +198,8 @@ class MainActivity : ComponentActivity() {
                     targetState = currentScreen,
                     modifier = Modifier.fillMaxSize(),
                     transitionSpec = {
-                        (fadeIn(ExpressiveMotion.effects()) + scaleIn(ExpressiveMotion.spatial(), initialScale = 0.92f))
-                            .togetherWith(fadeOut(ExpressiveMotion.effects()))
+                        // Cheap cross-fade: scaling a whole screen every tab switch was janky.
+                        fadeIn(tween(160)).togetherWith(fadeOut(tween(90)))
                     },
                     label = "screenTransition"
                 ) { screen ->
