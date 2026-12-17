@@ -5,13 +5,21 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
@@ -20,6 +28,7 @@ import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.lifecycleScope
@@ -38,6 +47,9 @@ import dev.kaos.kaosgfx.ui.screens.DiagnosticsScreen
 import dev.kaos.kaosgfx.ui.screens.GameDetailSheet
 import dev.kaos.kaosgfx.ui.screens.GamesScreen
 import dev.kaos.kaosgfx.ui.theme.BgDark
+import dev.kaos.kaosgfx.ui.theme.ExpressiveMotion
+import dev.kaos.kaosgfx.ui.theme.ExpressiveNavBar
+import dev.kaos.kaosgfx.ui.theme.ExpressiveNavItem
 import dev.kaos.kaosgfx.ui.theme.KaosGFXTheme
 import dev.kaos.kaosgfx.ui.theme.PrimaryNeon
 import dev.kaos.kaosgfx.ui.theme.SurfaceDark
@@ -155,27 +167,25 @@ class MainActivity : ComponentActivity() {
             loadCatalog()
         }
 
+        val patching = patchProgressStep != null
+        DisposableEffect(patching) {
+            if (patching) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        }
+
         Scaffold(
             bottomBar = {
-                NavigationBar(
-                    containerColor = SurfaceDark,
-                    contentColor = PrimaryNeon
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Screen.entries.forEach { screen ->
-                        NavigationBarItem(
-                            selected = currentScreen == screen,
-                            onClick = { currentScreen = screen },
-                            icon = { Icon(screen.icon, contentDescription = screen.title) },
-                            label = { Text(screen.title) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color.Black,
-                                selectedTextColor = PrimaryNeon,
-                                indicatorColor = PrimaryNeon,
-                                unselectedIconColor = TextSecondary,
-                                unselectedTextColor = TextSecondary
-                            )
-                        )
-                    }
+                    ExpressiveNavBar(
+                        items = Screen.entries.map { ExpressiveNavItem(it.title, it.icon) },
+                        selectedIndex = currentScreen.ordinal,
+                        onSelect = { currentScreen = Screen.entries[it] }
+                    )
                 }
             },
             containerColor = BgDark
@@ -185,7 +195,16 @@ class MainActivity : ComponentActivity() {
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                when (currentScreen) {
+                AnimatedContent(
+                    targetState = currentScreen,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        (fadeIn(ExpressiveMotion.effects()) + scaleIn(ExpressiveMotion.spatial(), initialScale = 0.92f))
+                            .togetherWith(fadeOut(ExpressiveMotion.effects()))
+                    },
+                    label = "screenTransition"
+                ) { screen ->
+                when (screen) {
                     Screen.GAMES -> GamesScreen(
                         games = games,
                         isLoading = isGamesLoading,
@@ -269,6 +288,7 @@ class MainActivity : ComponentActivity() {
                         },
                         privilegedClient = app.privilegedClient
                     )
+                }
                 }
 
                 // Detail Sheet

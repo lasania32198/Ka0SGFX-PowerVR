@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
@@ -122,7 +124,7 @@ fun CatalogScreen(
         ) {
             // Hardware GPU Filter Bar
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = SurfaceDark),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -206,7 +208,7 @@ fun CatalogScreen(
 
             if (isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = PrimaryNeon)
+                    dev.kaos.kaosgfx.ui.theme.ExpressiveLoader()
                 }
             } else if (filteredDrivers.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -233,12 +235,15 @@ fun CatalogScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 80.dp)
                 ) {
-                    items(filteredDrivers, key = { it.id }) { driver ->
+                    itemsIndexed(filteredDrivers, key = { _, driver -> driver.id }) { index, driver ->
                         DriverCatalogCard(
                             driver = driver,
                             detectedGpu = detectedGpu,
                             downloadProgress = downloadingMap[driver.id],
-                            onDownload = { onDownloadDriver(driver) }
+                            onDownload = { onDownloadDriver(driver) },
+                            modifier = Modifier
+                                .animateItem(placementSpec = ExpressiveMotion.spatial())
+                                .expressiveEntrance(index)
                         )
                     }
                 }
@@ -256,9 +261,11 @@ fun DriverCatalogCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .expressivePress(0.97f)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -287,24 +294,23 @@ fun DriverCatalogCard(
                             disabledContainerColor = SuccessGreen.copy(alpha = 0.2f),
                             disabledContentColor = SuccessGreen
                         ),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = CircleShape
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Ready", fontSize = 12.sp)
                     }
                 } else if (downloadProgress != null) {
-                    CircularProgressIndicator(
-                        progress = { downloadProgress / 100f },
-                        color = PrimaryNeon,
-                        modifier = Modifier.size(32.dp)
+                    WavyProgress(
+                        progress = downloadProgress / 100f,
+                        modifier = Modifier.width(88.dp)
                     )
                 } else {
                     Button(
                         onClick = onDownload,
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryNeon),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))

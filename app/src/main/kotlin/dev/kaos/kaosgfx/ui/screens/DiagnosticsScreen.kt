@@ -68,7 +68,7 @@ fun DiagnosticsScreen(
         ) {
             // Live Hardware Specs Card
             Card(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = SurfaceDark),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -95,7 +95,7 @@ fun DiagnosticsScreen(
 
             // Root & Shizuku Mode Selector Card
             Card(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = SurfaceDark),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -159,7 +159,7 @@ fun DiagnosticsScreen(
             // Vulkan Probe Output
             if (probeOutput != null) {
                 Card(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = SurfaceVariantDark),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -209,7 +209,7 @@ fun DiagnosticsScreen(
                 },
                 enabled = !isProbing,
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryNeon),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)

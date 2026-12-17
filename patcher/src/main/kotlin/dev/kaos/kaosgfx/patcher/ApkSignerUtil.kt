@@ -49,7 +49,8 @@ object ApkSignerUtil {
             .setInputApk(inputApk)
             .setOutputApk(outputApk)
             .setMinSdkVersion(minSdkVersion)
-            .setV1SigningEnabled(true)
+            // v1 (JAR) signing inflates and SHA-hashes every entry: very slow on big APKs and useless at minSdk 28.
+            .setV1SigningEnabled(false)
             .setV2SigningEnabled(true)
             .setV3SigningEnabled(true)
             .setV4SigningEnabled(false)

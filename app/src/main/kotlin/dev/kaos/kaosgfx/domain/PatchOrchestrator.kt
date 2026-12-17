@@ -66,22 +66,51 @@ class PatchOrchestrator(
         try {
             val workDir = getWorkDir()
 
-            // Back up pristine stock APK if not already backed up or if currently running unpatched stock
+            // Back up pristine stock APK if not already backed up or if currently running unpatched stock.
+            // Unchanged APKs are not rewritten (big apps on eMMC), and copies are atomic.
             val stockBackup = File(workDir, "${game.packageName}-stock.apk")
             val stockSplitsDir = File(workDir, "${game.packageName}-stock-splits")
-            if (!stockBackup.exists() || !game.isPatched) {
+            val splitFiles = game.splitApkPaths.map { File(it) }.filter { it.exists() }
+            val baseBytes = baseApk.length()
+            val splitBytes = splitFiles.sumOf { it.length() }
+            val backupWanted = !stockBackup.exists() || !game.isPatched
+            val backupBytes = if (backupWanted) {
+                (if (FileCopy.isUpToDate(baseApk, stockBackup)) 0L else baseBytes) +
+                    splitFiles.filterNot { FileCopy.isUpToDate(it, File(stockSplitsDir, it.name)) }.sumOf { it.length() }
+            } else 0L
+
+            // Fail early with a clear message instead of running out of space minutes into the job.
+            val margin = 64L * 1024 * 1024
+            val needWork = backupBytes + baseBytes + splitBytes + margin
+            val needCache = maxOf(baseBytes, splitFiles.maxOfOrNull { it.length() } ?: 0L) + margin
+            val freeWork = FileCopy.freeBytes(workDir)
+            val freeCache = FileCopy.freeBytes(context.cacheDir)
+            val sameVolume = kotlin.math.abs(freeWork - freeCache) < 1024L * 1024
+            val enough = if (sameVolume) freeWork >= needWork + needCache else (freeWork >= needWork && freeCache >= needCache)
+            if (!enough) {
+                val need = if (sameVolume) needWork + needCache else maxOf(needWork, needCache)
+                val have = if (sameVolume) freeWork else minOf(freeWork, freeCache)
+                return@withContext Result.failure(
+                    IllegalStateException(
+                        "Not enough free storage for ${game.appName}: about ${FileCopy.mb(need)} MB needed, " +
+                            "${FileCopy.mb(have)} MB free. Free some space and try again."
+                    )
+                )
+            }
+
+            if (backupWanted) {
                 try {
-                    baseApk.copyTo(stockBackup, overwrite = true)
-                    Log.i(TAG, "Pristine stock APK backed up to ${stockBackup.absolutePath}")
-                    if (game.splitApkPaths.isNotEmpty()) {
+                    if (backupBytes > 0) {
+                        onProgress("Backing up original APK (${FileCopy.mb(backupBytes)} MB)...", 0.08f)
+                    }
+                    FileCopy.copyIfChanged(baseApk, stockBackup)
+                    Log.i(TAG, "Pristine stock APK ready at ${stockBackup.absolutePath}")
+                    if (splitFiles.isNotEmpty()) {
                         stockSplitsDir.mkdirs()
-                        game.splitApkPaths.forEach { sp ->
-                            val sf = File(sp)
-                            if (sf.exists()) {
-                                sf.copyTo(File(stockSplitsDir, sf.name), overwrite = true)
-                            }
+                        splitFiles.forEach { sf ->
+                            FileCopy.copyIfChanged(sf, File(stockSplitsDir, sf.name))
                         }
-                        Log.i(TAG, "Pristine stock splits backed up (${game.splitApkPaths.size} splits)")
+                        Log.i(TAG, "Pristine stock splits ready (${splitFiles.size} splits)")
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Could not back up stock APK: ${e.message}")
@@ -97,7 +126,7 @@ class PatchOrchestrator(
             }
 
             // Step 1: Patch APK
-            onProgress("Patching base APK (injecting bootstrap DEX and native hooks)...", 0.2f)
+            onProgress("Patching base APK (${FileCopy.mb(baseBytes)} MB: injecting bootstrap DEX and native hooks)...", 0.2f)
             val patchedApk = File(workDir, "${game.packageName}-patched.apk")
             if (patchedApk.exists()) patchedApk.delete()
 
@@ -135,6 +164,11 @@ class PatchOrchestrator(
                 )
             }
 
+            // The patched APK and re-signed splits are only needed for the install: free that space now
+            // (the pristine backup stays, so un-patching and re-patching still work).
+            patchedApk.delete()
+            File(workDir, "${game.packageName}-signed-splits").deleteRecursively()
+
             // Step 4: Ensure driver is downloaded and stage driver bundle
             val driverToStage = ensureDriverDownloaded(driver, onProgress, baseProgress = 0.6f, span = 0.15f)
                 .getOrElse { return@withContext Result.failure(it) }
@@ -167,6 +201,12 @@ class PatchOrchestrator(
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to patch and install ${game.packageName}", e)
+            try {
+                val wd = getWorkDir()
+                File(wd, "${game.packageName}-patched.apk").delete()
+                File(wd, "${game.packageName}-signed-splits").deleteRecursively()
+            } catch (_: Exception) {
+            }
             Result.failure(e)
         }
     }

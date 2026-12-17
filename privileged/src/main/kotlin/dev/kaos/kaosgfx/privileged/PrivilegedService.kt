@@ -1,6 +1,7 @@
 package dev.kaos.kaosgfx.privileged
 
 import android.os.Process
+import android.os.StatFs
 import android.util.Log
 import androidx.annotation.Keep
 import java.io.File
@@ -44,12 +45,20 @@ class PrivilegedService : IPrivilegedService.Stub() {
         val stagedBase = File(stagingDir, "base.apk")
 
         try {
-            baseFile.copyTo(stagedBase, overwrite = true)
+            val needed = baseFile.length() + splits.sumOf { File(it).length() } + 64L * 1024 * 1024
+            val free = try { StatFs(stagingDir.absolutePath).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
+            if (free < needed) {
+                val msg = "Not enough free space to stage the install: need ${needed / (1024 * 1024)} MB, have ${free / (1024 * 1024)} MB"
+                Log.e(TAG, msg)
+                return msg
+            }
+
+            fastCopy(baseFile, stagedBase)
             executeCommand(listOf("chmod", "644", stagedBase.absolutePath))
 
             val stagedSplits: List<String> = splits.mapIndexed { index, splitPath ->
                 val dest = File(stagingDir, "split_$index.apk")
-                File(splitPath).copyTo(dest, overwrite = true)
+                fastCopy(File(splitPath), dest)
                 executeCommand(listOf("chmod", "644", dest.absolutePath))
                 dest.absolutePath
             }
@@ -105,6 +114,32 @@ class PrivilegedService : IPrivilegedService.Stub() {
             }
         } finally {
             stagingDir.deleteRecursively()
+        }
+    }
+
+    /** Kernel-side copy (sendfile) instead of File.copyTo's 8 KB buffer: much faster for big APKs on eMMC. */
+    private fun fastCopy(src: File, dst: File) {
+        java.io.FileInputStream(src).channel.use { input ->
+            java.io.FileOutputStream(dst).channel.use { output ->
+                val size = input.size()
+                var pos = 0L
+                while (pos < size) {
+                    val n = input.transferTo(pos, size - pos, output)
+                    if (n <= 0L) break
+                    pos += n
+                }
+                if (pos < size) {
+                    input.position(pos)
+                    output.position(pos)
+                    val buf = java.nio.ByteBuffer.allocateDirect(1 shl 20)
+                    while (true) {
+                        buf.clear()
+                        if (input.read(buf) <= 0) break
+                        buf.flip()
+                        while (buf.hasRemaining()) output.write(buf)
+                    }
+                }
+            }
         }
     }
 

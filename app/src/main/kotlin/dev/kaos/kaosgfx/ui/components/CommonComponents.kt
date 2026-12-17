@@ -12,6 +12,11 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.delay
 import dev.kaos.kaosgfx.drivers.PowerVrGpu
 import dev.kaos.kaosgfx.drivers.CompatibilityStatus
 import dev.kaos.kaosgfx.drivers.DriverMetadata
@@ -43,7 +49,7 @@ fun PrivilegeModeBanner(
         OperatingMode.ROOT -> {
             Card(
                 modifier = modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = PrimaryNeon.copy(alpha = 0.12f)),
                 border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryNeon.copy(alpha = 0.35f))
             ) {
@@ -86,7 +92,7 @@ fun PrivilegeModeBanner(
             if (rootStatus.isRootAvailable) {
                 Card(
                     modifier = modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = PrimaryBlue.copy(alpha = 0.14f))
                 ) {
                     Row(
@@ -169,7 +175,7 @@ fun ShizukuBanner(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = bgColor)
     ) {
         Row(
@@ -218,7 +224,7 @@ fun StorageBanner(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = PrimaryBlue.copy(alpha = 0.15f))
     ) {
         Row(
@@ -264,7 +270,7 @@ fun SimpleBadge(
 ) {
     Box(
         modifier = modifier
-            .background(color.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Text(text = text, color = color, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -320,7 +326,7 @@ fun StatusBadge(
 
     Box(
         modifier = modifier
-            .background(bg, RoundedCornerShape(6.dp))
+            .background(bg, RoundedCornerShape(10.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Text(text = label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -333,33 +339,60 @@ fun ProgressModal(
     progress: Float,
     onDismiss: () -> Unit
 ) {
+    var elapsedSeconds by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            elapsedSeconds++
+        }
+    }
+
     Dialog(onDismissRequest = {}) {
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(36.dp),
             colors = CardDefaults.cardColors(containerColor = SurfaceDark),
             modifier = Modifier.padding(16.dp)
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                CircularProgressIndicator(
-                    progress = { progress },
-                    color = PrimaryNeon,
-                    trackColor = SurfaceVariantDark,
-                    modifier = Modifier.size(54.dp)
-                )
-                Spacer(modifier = Modifier.height(20.dp))
+                ExpressiveLoader(size = 56.dp)
+                Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = "Applying Graphics Pipeline",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = step,
                     fontSize = 13.sp,
+                    color = TextSecondary
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                WavyProgress(progress = progress)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "${(progress * 100).toInt().coerceIn(0, 100)}%",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryNeon
+                    )
+                    Text(
+                        text = "%d:%02d".format(elapsedSeconds / 60, elapsedSeconds % 60),
+                        fontSize = 12.sp,
+                        color = TextSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Big apps can take several minutes on eMMC storage. Keep this screen open.",
+                    fontSize = 11.sp,
                     color = TextSecondary
                 )
             }

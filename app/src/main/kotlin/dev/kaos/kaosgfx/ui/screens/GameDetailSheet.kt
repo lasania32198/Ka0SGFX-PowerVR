@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -201,7 +202,7 @@ fun GameDetailSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = SurfaceDark,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+        shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp)
     ) {
         Column(
             modifier = Modifier
@@ -221,13 +222,13 @@ fun GameDetailSheet(
                         contentDescription = null,
                         modifier = Modifier
                             .size(54.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(20.dp))
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .size(54.dp)
-                            .background(SurfaceVariantDark, RoundedCornerShape(12.dp)),
+                            .background(SurfaceVariantDark, RoundedCornerShape(20.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Default.SportsEsports, contentDescription = null, tint = PrimaryNeon)
@@ -260,7 +261,7 @@ fun GameDetailSheet(
             // Denylist Warning
             if (game.isDenylisted && !isRootMode) {
                 Card(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = ErrorRed.copy(alpha = 0.15f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -290,7 +291,7 @@ fun GameDetailSheet(
                 if (game.hasCustomDriver) {
                     val activeCarrier = activeConfig?.getOrNull(6).orEmpty()
                     Card(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = SurfaceVariantDark),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -333,7 +334,7 @@ fun GameDetailSheet(
                                     refreshLogs()
                                     showLogDialog = true
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = SurfaceDark),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -349,7 +350,7 @@ fun GameDetailSheet(
 
                 // ANGLE GLES Toggle
                 Card(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = SurfaceVariantDark),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -388,10 +389,11 @@ fun GameDetailSheet(
                     },
                     enabled = selectedDriver != null && (!game.isDenylisted || isRootMode),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryNeon),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(54.dp)
+                        .expressivePress(0.97f)
                 ) {
                     Text(
                         buttonLabel,
@@ -405,11 +407,12 @@ fun GameDetailSheet(
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = { onUnpatchGame(game) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CircleShape,
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(50.dp)
+                            .expressivePress(0.97f)
                     ) {
                         Text("Restore to Stock Configuration", fontWeight = FontWeight.SemiBold)
                     }
@@ -419,7 +422,7 @@ fun GameDetailSheet(
 
                 // Active / Selected Driver Summary
                 Card(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = SurfaceVariantDark.copy(alpha = 0.5f)),
                     border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryNeon.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
@@ -550,7 +553,7 @@ fun GameDetailSheet(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = SurfaceVariantDark,
                         unfocusedContainerColor = SurfaceVariantDark,
@@ -574,7 +577,7 @@ fun GameDetailSheet(
                 } else {
                     filteredDrivers.forEach { driver ->
                         Card(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = if (selectedDriver?.id == driver.id) SurfaceVariantDark else Color.Transparent
                             ),
@@ -630,7 +633,7 @@ fun GameDetailSheet(
     if (showLogDialog) {
         Dialog(onDismissRequest = { showLogDialog = false }) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(28.dp),
                 color = Color(0xFF0A0D14),
                 border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryNeon.copy(alpha = 0.4f)),
                 modifier = Modifier
@@ -671,14 +674,14 @@ fun GameDetailSheet(
                                 .fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(color = PrimaryNeon)
+                            dev.kaos.kaosgfx.ui.theme.ExpressiveLoader()
                         }
                     } else {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .background(Color(0xFF05070A), RoundedCornerShape(8.dp))
+                                .background(Color(0xFF05070A), RoundedCornerShape(14.dp))
                                 .padding(12.dp)
                                 .verticalScroll(rememberScrollState())
                         ) {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -115,7 +116,7 @@ fun GamesScreen(
                 placeholder = { Text("Search games & apps...", color = TextSecondary, fontSize = 14.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = SurfaceDark,
                     unfocusedContainerColor = SurfaceDark,
@@ -169,7 +170,7 @@ fun GamesScreen(
 
             if (isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = PrimaryNeon)
+                    dev.kaos.kaosgfx.ui.theme.ExpressiveLoader()
                 }
             } else if (filteredGames.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -184,8 +185,14 @@ fun GamesScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    items(filteredGames, key = { it.packageName }) { game ->
-                        GameCard(game = game, onClick = { onSelectGame(game) })
+                    itemsIndexed(filteredGames, key = { _, game -> game.packageName }) { index, game ->
+                        GameCard(
+                            game = game,
+                            onClick = { onSelectGame(game) },
+                            modifier = Modifier
+                                .animateItem(placementSpec = ExpressiveMotion.spatial())
+                                .expressiveEntrance(index)
+                        )
                     }
                 }
             }
@@ -200,10 +207,11 @@ fun GameCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceDark),
         modifier = modifier
             .fillMaxWidth()
+            .expressivePress()
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -218,13 +226,13 @@ fun GameCard(
                     contentDescription = null,
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(16.dp))
                 )
             } else {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .background(SurfaceVariantDark, RoundedCornerShape(10.dp)),
+                        .background(SurfaceVariantDark, RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Default.SportsEsports, contentDescription = null, tint = PrimaryNeon)
