@@ -11,11 +11,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.lifecycle.lifecycleScope
 import dev.kaos.kaosgfx.KaosGFXApplication
 import dev.kaos.kaosgfx.domain.GameApp
@@ -40,6 +37,8 @@ import dev.kaos.kaosgfx.drivers.DownloadProgress
 import dev.kaos.kaosgfx.drivers.DriverCatalogRepository
 import dev.kaos.kaosgfx.drivers.DriverMetadata
 import dev.kaos.kaosgfx.drivers.GpuDetector
+import dev.kaos.kaosgfx.drivers.GpuGen
+import dev.kaos.kaosgfx.drivers.PowerVrGpu
 import dev.kaos.kaosgfx.privileged.OperatingMode
 import dev.kaos.kaosgfx.ui.components.ProgressModal
 import dev.kaos.kaosgfx.ui.screens.CatalogScreen
@@ -54,6 +53,7 @@ import dev.kaos.kaosgfx.ui.theme.PrimaryNeon
 import dev.kaos.kaosgfx.ui.theme.SurfaceDark
 import dev.kaos.kaosgfx.ui.theme.TextSecondary
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
         val operatingMode by app.privilegedClient.operatingMode.collectAsState()
         val modePreference by app.privilegedClient.modePreference.collectAsState()
 
-        var detectedGpu by remember { mutableStateOf(GpuDetector.detect()) }
+        var detectedGpu by remember { mutableStateOf(PowerVrGpu(null, GpuGen.UNKNOWN, "Detecting GPU…")) }
 
         var games by remember { mutableStateOf<List<GameApp>>(emptyList()) }
         var isGamesLoading by remember { mutableStateOf(false) }
@@ -158,12 +158,21 @@ class MainActivity : ComponentActivity() {
         }
 
         LaunchedEffect(Unit) {
-            withContext(Dispatchers.IO) {
-                detectedGpu = GpuDetector.detect()
-            }
-            app.privilegedClient.refreshCapabilities()
+            // GPU probing (EGL) and the package scan run in parallel and off the main thread;
+            // privileged capabilities are refreshed from onResume. The catalog (network) waits
+            // until the first screen has been drawn so it never competes with launch.
+            launch { detectedGpu = withContext(Dispatchers.IO) { GpuDetector.detect() } }
             loadGames()
+            delay(500)
             loadCatalog()
+        }
+
+        // Screens stay composed once visited, so switching tabs is a visibility flip instead of
+        // rebuilding a list. The other two tabs are warmed up shortly after launch.
+        val visited = remember { mutableStateListOf(Screen.GAMES) }
+        LaunchedEffect(Unit) {
+            delay(900)
+            Screen.entries.forEach { if (it !in visited) visited.add(it) }
         }
 
         val patching = patchProgressStep != null
@@ -180,8 +189,9 @@ class MainActivity : ComponentActivity() {
                         .navigationBarsPadding(),
                     contentAlignment = Alignment.Center
                 ) {
+                    val navItems = remember { Screen.entries.map { ExpressiveNavItem(it.title, it.icon) } }
                     ExpressiveNavBar(
-                        items = Screen.entries.map { ExpressiveNavItem(it.title, it.icon) },
+                        items = navItems,
                         selectedIndex = currentScreen.ordinal,
                         onSelect = { currentScreen = Screen.entries[it] }
                     )
@@ -194,15 +204,9 @@ class MainActivity : ComponentActivity() {
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                AnimatedContent(
-                    targetState = currentScreen,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        // Cheap cross-fade: scaling a whole screen every tab switch was janky.
-                        fadeIn(tween(160)).togetherWith(fadeOut(tween(90)))
-                    },
-                    label = "screenTransition"
-                ) { screen ->
+                Screen.entries.forEach { screen ->
+                if (screen == currentScreen || screen in visited) key(screen) {
+                KeepAlive(visible = screen == currentScreen) {
                 when (screen) {
                     Screen.GAMES -> GamesScreen(
                         games = games,
@@ -289,6 +293,8 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 }
+                }
+                }
 
                 // Detail Sheet
                 selectedGame?.let { game ->
@@ -368,4 +374,24 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+/**
+ * Keeps [content] composed and measured while hidden, but gives it zero size (no hit-testing)
+ * and a zero-alpha layer (no drawing), so showing it again is instant.
+ */
+@Composable
+private fun KeepAlive(visible: Boolean, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .graphicsLayer { alpha = if (visible) 1f else 0f }
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                if (visible) {
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                } else {
+                    layout(0, 0) { placeable.place(0, 0) }
+                }
+            }
+    ) { content() }
 }

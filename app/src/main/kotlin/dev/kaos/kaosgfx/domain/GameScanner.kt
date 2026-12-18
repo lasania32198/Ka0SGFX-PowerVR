@@ -10,6 +10,9 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.provider.Settings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -33,6 +36,7 @@ data class GameApp(
 class GameScanner(private val context: Context) {
 
     companion object {
+        private const val ICON_PX = 128
         private const val BOOTSTRAP_FACTORY = "dev.kaos.kaosgfx.bootstrap.PowerVrAppComponentFactory"
 
         val DENYLIST = mapOf(
@@ -90,24 +94,42 @@ class GameScanner(private val context: Context) {
         }
 
         val rootActivePkgs = readRootOptedInApps()
-        val games = mutableListOf<GameApp>()
 
-        for (pkg in packages) {
-            val appInfo = pkg.applicationInfo ?: continue
+        // Label/icon loading and launch-intent lookups are binder + disk bound, so each package
+        // is processed in parallel instead of one after another.
+        val games = coroutineScope {
+            packages.map { pkg -> async { buildGameApp(pm, pkg, rootActivePkgs, includeAllApps) } }
+                .awaitAll()
+                .filterNotNull()
+        }
+
+        games.sortedWith(
+            compareByDescending<GameApp> { it.hasCustomDriver }
+                .thenBy { it.isDenylisted }
+                .thenBy { it.appName.lowercase() }
+        )
+    }
+
+    private fun buildGameApp(
+        pm: PackageManager,
+        pkg: android.content.pm.PackageInfo,
+        rootActivePkgs: Set<String>,
+        includeAllApps: Boolean
+    ): GameApp? {
+            val appInfo = pkg.applicationInfo ?: return null
             val pkgName = pkg.packageName
 
             // Skip own app
-            if (pkgName == context.packageName) continue
+            if (pkgName == context.packageName) return null
 
             val baseApkPath = appInfo.sourceDir ?: ""
-            if (baseApkPath.isEmpty() || !File(baseApkPath).exists()) continue
+            if (baseApkPath.isEmpty()) return null
 
             val isPatched = appInfo.appComponentFactory == BOOTSTRAP_FACTORY
             val isRootActive = pkgName in rootActivePkgs
             val isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
             val isUpdatedSystemApp = (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
             val isUserApp = !isSystemApp || isUpdatedSystemApp
-            val isLaunchable = pm.getLaunchIntentForPackage(pkgName) != null
 
             // Determine if it's explicitly marked as a game
             val isGame = (appInfo.category == ApplicationInfo.CATEGORY_GAME) ||
@@ -118,8 +140,10 @@ class GameScanner(private val context: Context) {
             // - All user-installed apps and games
             // - All launchable apps with an interface
             // - Pure background system services only shown if includeAllApps is true
-            if (!isPatched && !isRootActive && !isUserApp && !isLaunchable && !includeAllApps) {
-                continue
+            if (!isPatched && !isRootActive && !isUserApp && !includeAllApps &&
+                pm.getLaunchIntentForPackage(pkgName) == null
+            ) {
+                return null
             }
 
             val appName = try {
@@ -138,28 +162,19 @@ class GameScanner(private val context: Context) {
             val denylistReason = DENYLIST[pkgName]
             val splitPaths = appInfo.splitSourceDirs?.toList() ?: emptyList()
 
-            games.add(
-                GameApp(
-                    packageName = pkgName,
-                    appName = appName,
-                    versionName = pkg.versionName ?: "1.0",
-                    icon = icon,
-                    baseApkPath = baseApkPath,
-                    splitApkPaths = splitPaths,
-                    isPatched = isPatched,
-                    isRootActive = isRootActive,
-                    isDenylisted = isDenylisted,
-                    denylistReason = denylistReason,
-                    isGameCategory = isGame
-                )
+            return GameApp(
+                packageName = pkgName,
+                appName = appName,
+                versionName = pkg.versionName ?: "1.0",
+                icon = icon,
+                baseApkPath = baseApkPath,
+                splitApkPaths = splitPaths,
+                isPatched = isPatched,
+                isRootActive = isRootActive,
+                isDenylisted = isDenylisted,
+                denylistReason = denylistReason,
+                isGameCategory = isGame
             )
-        }
-
-        games.sortedWith(
-            compareByDescending<GameApp> { it.hasCustomDriver }
-                .thenBy { it.isDenylisted }
-                .thenBy { it.appName.lowercase() }
-        )
     }
 
     /**
@@ -167,13 +182,14 @@ class GameScanner(private val context: Context) {
      * into a BitmapDrawable on Dispatchers.IO so Compose Image cards render all app icons reliably.
      */
     private fun drawableToBitmapDrawable(drawable: Drawable): BitmapDrawable? {
-        if (drawable is BitmapDrawable && drawable.bitmap != null) {
+        if (drawable is BitmapDrawable && drawable.bitmap != null &&
+            drawable.bitmap.width <= ICON_PX && drawable.bitmap.height <= ICON_PX
+        ) {
             return drawable
         }
         return try {
-            val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth.coerceAtMost(192) else 144
-            val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight.coerceAtMost(192) else 144
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            // Icons are shown at 48 dp; 128 px is sharp enough and keeps memory/upload cost low.
+            val bitmap = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             drawable.setBounds(0, 0, canvas.width, canvas.height)
             drawable.draw(canvas)

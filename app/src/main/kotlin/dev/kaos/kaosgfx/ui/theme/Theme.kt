@@ -95,11 +95,11 @@ private val ExpressiveShapes = Shapes(
 /** Heavier, more emphasised type. */
 @OptIn(ExperimentalTextApi::class)
 private val AppFont = FontFamily(
-    listOf(400, 500, 600, 700, 800, 900).map { w ->
+    listOf(400, 500, 700, 800).map { w ->
         Font(
-            resId = R.font.outfit,
+            resId = R.font.google_sans_flex,
             weight = FontWeight(w),
-            variationSettings = FontVariation.Settings(FontVariation.weight(w))
+            variationSettings = FontVariation.Settings(FontVariation.weight(w), FontVariation.Setting("ROND", 0f))
         )
     }
 )

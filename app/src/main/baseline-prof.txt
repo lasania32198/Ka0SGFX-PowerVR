@@ -1,0 +1,3 @@
+HSPLdev/kaos/kaosgfx/**;->**(**)**
+HSPLdev/kaos/kaosgfx/ui/**;->**(**)**
+Ldev/kaos/kaosgfx/**;

@@ -1,4 +1,4 @@
-name: Build debug APK
+name: Build APK
 on:
   workflow_dispatch:
   push:
@@ -38,17 +38,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Fetch Outfit font (Google Fonts, OFL)
-        run: |
-          mkdir -p app/src/main/res/font
-          curl -fL --retry 3 -o app/src/main/res/font/outfit.ttf \
-            "https://raw.githubusercontent.com/google/fonts/main/ofl/outfit/Outfit%5Bwght%5D.ttf"
-          ls -l app/src/main/res/font/outfit.ttf
+      - name: Build release APK (R8, optimised)
+        id: release
+        continue-on-error: true
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Build
+      - name: Fallback debug APK (only if the release build failed)
+        if: steps.release.outcome == 'failure'
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
-          name: kaosgfx-ge8322-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: kaosgfx-ge8322-apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
