@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.lifecycle.lifecycleScope
@@ -204,7 +205,8 @@ class MainActivity : ComponentActivity() {
                     .fillMaxSize()
                     .padding(padding)
             ) {
-                Screen.entries.forEach { screen ->
+                // The visible screen is composed last so it sits on top and gets every touch.
+                Screen.entries.sortedBy { it == currentScreen }.forEach { screen ->
                 if (screen == currentScreen || screen in visited) key(screen) {
                 KeepAlive(visible = screen == currentScreen) {
                 when (screen) {
@@ -393,5 +395,6 @@ private fun KeepAlive(visible: Boolean, content: @Composable () -> Unit) {
                     layout(0, 0) { placeable.place(0, 0) }
                 }
             }
+            .clipToBounds()
     ) { content() }
 }
