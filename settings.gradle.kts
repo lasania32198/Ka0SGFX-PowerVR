@@ -20,11 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "KaosGFX"
+rootProject.name = "KaosGFX-Bench"
 
-include(":bridge")
-include(":bootstrap")
-include(":patcher")
-include(":privileged")
-include(":drivers")
-include(":app")
+// Benchmark branch: only the benchmark app is part of the build.
+include(":benchmark")

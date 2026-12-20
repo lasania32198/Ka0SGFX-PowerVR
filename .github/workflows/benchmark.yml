@@ -1,0 +1,76 @@
+name: Build benchmark APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ benchmark-app ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch libadrenotools
+        run: |
+          rm -rf third_party/libadrenotools
+          git clone --depth 1 --recursive https://github.com/bylaws/libadrenotools.git third_party/libadrenotools
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install SDK parts
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: local.properties
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          echo "ndk.dir=$ANDROID_HOME/ndk/27.2.12479018" >> local.properties
+
+      - name: Compile Vulkan shaders to SPIR-V
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslang-tools
+          mkdir -p benchmark/src/main/cpp/spv
+          for f in benchmark/src/main/shaders/*; do
+            base=$(basename "$f")
+            glslangValidator -V "$f" -o "benchmark/src/main/cpp/spv/${base/./_}.spv"
+          done
+          ls -l benchmark/src/main/cpp/spv
+
+      - name: Bundle the driver packages
+        run: |
+          mkdir -p benchmark/src/main/assets/drivers
+          cp drivers-pkg/*.zip benchmark/src/main/assets/drivers/
+          ls -l benchmark/src/main/assets/drivers
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        run: ./gradlew :benchmark:assembleRelease --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: powervr-bench-apk
+          path: benchmark/build/outputs/apk/release/*.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: bench-${{ github.run_number }}
+          name: PowerVR Bench build ${{ github.run_number }}
+          body: |
+            Small benchmark comparing OpenGL ES with Vulkan through the patched PowerVR GE8322 driver (loaded with libadrenotools, no Shizuku or root needed).
+            Each backend runs in its own process, so a driver crash only fails that row. Tap "Share" in the app to send the results.
+            Bundled drivers are for personal testing only and are not redistributable.
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          files: benchmark/build/outputs/apk/release/*.apk
