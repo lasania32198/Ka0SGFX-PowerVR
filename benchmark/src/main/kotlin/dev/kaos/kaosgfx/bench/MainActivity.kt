@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +17,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -24,6 +26,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
+import java.io.File
+import java.nio.ByteBuffer
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -38,6 +42,7 @@ class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
     private lateinit var output: TextView
+    private lateinit var previews: LinearLayout
     private lateinit var runButton: Button
     private lateinit var systemCheck: CheckBox
     private lateinit var driverGroup: RadioGroup
@@ -95,6 +100,9 @@ class MainActivity : Activity() {
         status = TextView(this).apply { setPadding(0, pad / 2, 0, pad / 2) }
         root.addView(status)
 
+        previews = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(previews)
+
         output = TextView(this).apply {
             typeface = Typeface.MONOSPACE
             textSize = 12f
@@ -130,6 +138,8 @@ class MainActivity : Activity() {
         titles.clear()
         output.text = ""
         report = ""
+        previews.removeAllViews()
+        filesDir.listFiles()?.filter { it.name.startsWith("frame_") || it.name == "partial.json" }?.forEach { it.delete() }
 
         val steps = mutableListOf(Step("gles", "OpenGL ES", 0, "", ""))
         if (drivers.isNotEmpty()) {
@@ -152,6 +162,7 @@ class MainActivity : Activity() {
             status.text = "Done."
             report = buildReport()
             output.text = report
+            showPreviews()
             runButton.isEnabled = true
             return
         }
@@ -159,11 +170,25 @@ class MainActivity : Activity() {
         titles[s.key] = s.title
         status.text = "Running ${s.title} (${i + 1}/${steps.size})… keep the screen on"
         runBackend(s) { json ->
-            results[s.key] = try {
+            var parsed = try {
                 JSONObject(json)
             } catch (t: Throwable) {
                 JSONObject().put("error", "bad result: $json")
             }
+            if (parsed.optString("error").isNotEmpty()) {
+                // The run failed or the process died: keep whatever was measured before that.
+                val partial = File(filesDir, "partial.json")
+                if (partial.exists()) {
+                    try {
+                        val p = JSONObject(partial.readText())
+                        p.put("error", parsed.optString("error") + " (during ${p.optString("crashedIn")})")
+                        parsed = p
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            partialCleanup()
+            results[s.key] = parsed
             report = buildReport()
             output.text = report
             runNext(steps, i + 1)
@@ -220,6 +245,61 @@ class MainActivity : Activity() {
         done(json)
     }
 
+    private fun partialCleanup() {
+        File(filesDir, "partial.json").delete()
+    }
+
+    private fun loadFrame(key: String): ByteArray? {
+        val f = File(filesDir, "frame_$key.rgba")
+        return if (f.exists() && f.length() == (W * H * 4).toLong()) f.readBytes() else null
+    }
+
+    private fun diffPercent(a: ByteArray, b: ByteArray): Double {
+        var n = 0
+        val px = a.size / 4
+        for (i in 0 until px) {
+            val o = i * 4
+            if (Math.abs((a[o].toInt() and 255) - (b[o].toInt() and 255)) > 8 ||
+                Math.abs((a[o + 1].toInt() and 255) - (b[o + 1].toInt() and 255)) > 8 ||
+                Math.abs((a[o + 2].toInt() and 255) - (b[o + 2].toInt() and 255)) > 8
+            ) n++
+        }
+        return n * 100.0 / px
+    }
+
+    /** Compares each Vulkan frame with the OpenGL ES frame of the same scene and camera. */
+    private fun crossImageReport(): String {
+        val gl = loadFrame("gles") ?: return ""
+        val sb = StringBuilder()
+        for (key in listOf("vulkan-custom", "vulkan-system")) {
+            val v = loadFrame(key) ?: continue
+            val d = diffPercent(gl, v)
+            val name = if (key == "vulkan-custom") "Vulkan custom" else "Vulkan system"
+            sb.append(String.format(Locale.US, "3D image, %s vs GLES: %.2f%% pixels differ%s\n", name, d,
+                if (d < 1.0) " (same picture)" else " (DIFFERENT)"))
+        }
+        return sb.toString()
+    }
+
+    private fun showPreviews() {
+        previews.removeAllViews()
+        val pad = (8 * resources.displayMetrics.density).toInt()
+        for ((key, title) in listOf("gles" to "OpenGL ES", "vulkan-custom" to "Vulkan custom", "vulkan-system" to "Vulkan system")) {
+            val bytes = loadFrame(key) ?: continue
+            val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+            bmp.copyPixelsFromBuffer(ByteBuffer.wrap(bytes))
+            val scaled = Bitmap.createScaledBitmap(bmp, W / 3, H / 3, true)
+            previews.addView(TextView(this).apply {
+                text = "3D scene: $title"
+                setPadding(0, pad, 0, 0)
+            })
+            previews.addView(ImageView(this).apply {
+                setImageBitmap(scaled)
+                adjustViewBounds = true
+            })
+        }
+    }
+
     private fun errorJson(msg: String) = JSONObject().put("error", msg).toString()
 
     private fun findTest(j: JSONObject?, id: String): JSONObject? {
@@ -239,29 +319,35 @@ class MainActivity : Activity() {
 
         for ((key, j) in results) {
             val title = titles[key] ?: key
-            val err = j.optString("error", "")
-            if (err.isNotEmpty()) {
-                sb.append("$title: FAILED\n  $err\n")
-            } else {
-                sb.append("$title\n  ${j.optString("device")}\n  ${j.optString("api")}\n")
+            sb.append("$title\n")
+            if (j.has("device")) sb.append("  ${j.optString("device")}\n  ${j.optString("api")}\n")
+            val feat = j.optJSONObject("features")
+            if (feat != null) {
+                sb.append("  multiDrawIndirect=${feat.optBoolean("multiDrawIndirect")}  drawIndirectFirstInstance=${feat.optBoolean("drawIndirectFirstInstance")}\n")
             }
+            val err = j.optString("error", "")
+            if (err.isNotEmpty()) sb.append("  FAILED: $err\n")
         }
         sb.append("\n")
 
         val gl = results["gles"]
-        val ids = listOf("fill", "alu", "tex", "geom", "draws")
+        val ids = listOf("fill", "alu", "tex", "geom", "draws", "scene", "scene_ind1", "scene_mdi", "scene_mdi_fi")
         val ratios = mutableMapOf<String, MutableList<Double>>()
 
         for (id in ids) {
             val any = results.values.firstNotNullOfOrNull { findTest(it, id) } ?: continue
             sb.append(any.optString("label")).append("\n")
-            val glT = findTest(gl, id)
+            val glT = findTest(gl, if (id.startsWith("scene")) "scene" else id)
             for ((key, j) in results) {
                 val t = findTest(j, id) ?: continue
                 val name = when (key) {
                     "gles" -> "GLES"
                     "vulkan-custom" -> "VK-custom"
                     else -> "VK-system"
+                }
+                if (t.has("skipped")) {
+                    sb.append(String.format(l, "  %-9s skipped: %s\n", name, t.optString("skipped")))
+                    continue
                 }
                 val avg = t.optDouble("avg")
                 sb.append(
@@ -273,7 +359,11 @@ class MainActivity : Activity() {
                 if (key != "gles" && glT != null) {
                     val r = avg / glT.optDouble("avg")
                     sb.append(String.format(l, "  %+.0f%%", (r - 1.0) * 100.0))
-                    ratios.getOrPut(key) { mutableListOf() }.add(r)
+                    if (id == "scene") ratios.getOrPut(key) { mutableListOf() }.add(r) else if (!id.startsWith("scene")) ratios.getOrPut(key) { mutableListOf() }.add(r)
+                }
+                if (t.has("diff")) {
+                    val d = t.optDouble("diff")
+                    sb.append(if (d < 0.5) "  image OK" else String.format(l, "  IMAGE WRONG (%.1f%% pixels differ)", d))
                 }
                 sb.append("\n")
             }
@@ -288,11 +378,15 @@ class MainActivity : Activity() {
             sb.append(String.format(l, "%s vs GLES overall: %.0f%% %s (geometric mean of frame time)\n", name,
                 Math.abs(geo - 1.0) * 100.0, verdict))
         }
+        val cross = crossImageReport()
+        if (cross.isNotEmpty()) sb.append("\n").append(cross)
         sb.append("\nNegative % = Vulkan faster than OpenGL ES. cpu = time spent recording and submitting.\n")
         return sb.toString()
     }
 
     companion object {
         private const val FRAMES = 120
+        private const val W = 1280
+        private const val H = 720
     }
 }

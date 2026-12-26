@@ -7,7 +7,7 @@ object Native {
     }
 
     @JvmStatic
-    external fun run(backend: Int, hookDir: String, driverDir: String, driverName: String, frames: Int): String
+    external fun run(backend: Int, hookDir: String, driverDir: String, driverName: String, frames: Int, outDir: String): String
 }
 
 object Proto {

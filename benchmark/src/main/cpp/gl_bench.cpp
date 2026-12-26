@@ -58,6 +58,33 @@ uniform int u_base; uniform float u_layer; uniform float u_time;
 in vec2 vuv; out vec4 o;
 void main() { o = vec4(vuv, 0.5, 1.0); })";
 
+
+static const char *SCENE_VS = R"(
+uniform mat4 u_vp;
+out vec3 vcol;
+const vec3 CORNER[8] = vec3[8](vec3(0.0,0.0,0.0), vec3(1.0,0.0,0.0), vec3(0.0,1.0,0.0), vec3(1.0,1.0,0.0),
+                                    vec3(0.0,0.0,1.0), vec3(1.0,0.0,1.0), vec3(0.0,1.0,1.0), vec3(1.0,1.0,1.0));
+const int IDX[36] = int[36](0,2,1, 1,2,3,  4,5,6, 5,7,6,  0,4,2, 4,6,2,
+                            1,3,5, 3,7,5,  0,1,4, 1,5,4,  2,6,3, 3,6,7);
+const vec3 NRM[6] = vec3[6](vec3(0.0,0.0,-1.0), vec3(0.0,0.0,1.0), vec3(-1.0,0.0,0.0),
+                            vec3(1.0,0.0,0.0), vec3(0.0,-1.0,0.0), vec3(0.0,1.0,0.0));
+void main() {
+    int cube = gl_VertexID / 36;
+    int v = gl_VertexID % 36;
+    int gx = cube % 48;
+    int gz = cube / 48;
+    float h = float((gx * 7 + gz * 13 + (gx * gz) % 11) % 9) / 2.0;
+    vec3 p = CORNER[IDX[v]] + vec3(float(gx), h, float(gz));
+    vec3 n = NRM[v / 6];
+    float l = 0.35 + 0.65 * max(dot(n, normalize(vec3(0.4, 1.0, 0.3))), 0.0);
+    vcol = vec3(0.25 + 0.08 * h, 0.55, 0.25) * l;
+    gl_Position = u_vp * vec4(p, 1.0);
+})";
+
+static const char *SCENE_FS = R"(
+in vec3 vcol; out vec4 o;
+void main() { o = vec4(vcol, 1.0); })";
+
 struct Prog {
     GLuint id = 0;
     GLint base = -1, layer = -1, time = -1;
@@ -163,6 +190,40 @@ std::string runGles(int frames) {
     glUseProgram(pTex.id);
     glUniform1i(glGetUniformLocation(pTex.id, "tex"), 0);
 
+    Prog pScene = makeProg(SCENE_VS, SCENE_FS);
+    GLint sceneVp = glGetUniformLocation(pScene.id, "u_vp");
+    GLuint depthRb, sceneFbo;
+    glGenRenderbuffers(1, &depthRb);
+    glBindRenderbuffer(GL_RENDERBUFFER, depthRb);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, W, H);
+    glGenFramebuffers(1, &sceneFbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        throw std::runtime_error("scene framebuffer incomplete");
+
+    char headBuf[1024];
+    snprintf(headBuf, sizeof(headBuf), "{\"backend\":\"gles\",\"device\":\"%s\",\"api\":\"%s\",\"vendor\":\"%s\",\"tests\":[",
+             jsonEscape(renderer).c_str(), jsonEscape(version).c_str(), jsonEscape(vendor).c_str());
+    const std::string head = headBuf;
+
+    auto drawScene = [&](float t) {
+        glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+        glViewport(0, 0, W, H);
+        glClearColor(0.53f, 0.81f, 0.92f, 1.0f);
+        glClearDepthf(1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        glDisable(GL_BLEND);
+        glUseProgram(pScene.id);
+        Mat4 vp = sceneVP(t);
+        glUniformMatrix4fv(sceneVp, 1, GL_FALSE, vp.m);
+        for (int c = 0; c < SCENE_CUBES; c++) glDrawArrays(GL_TRIANGLES, c * CUBE_VERTS, CUBE_VERTS);
+        glDisable(GL_DEPTH_TEST);
+    };
+
     std::string tests;
     for (int k = 0; k < T_COUNT; k++) {
         const TestDef &t = TESTS[k];
@@ -207,13 +268,31 @@ std::string runGles(int frames) {
             glFlush();
         };
         auto wait = [&]() { glFinish(); };
+        savePartial(head, tests, t.id);
         if (!tests.empty()) tests += ",";
         tests += measureTest(t, nf, submit, wait);
     }
 
-    char head[1024];
-    snprintf(head, sizeof(head), "{\"backend\":\"gles\",\"device\":\"%s\",\"api\":\"%s\",\"vendor\":\"%s\",\"tests\":[",
-             jsonEscape(renderer).c_str(), jsonEscape(version).c_str(), jsonEscape(vendor).c_str());
+    // 3D scene (plain draws; OpenGL ES 3.0 has no multi-draw-indirect).
+    {
+        const TestDef &t = SCENE_TESTS[S_PLAIN];
+        int nf = std::max(10, frames / t.divisor);
+        savePartial(head, tests, t.id);
+        auto submit = [&](int i) { drawScene((float)i * 0.02f); glFlush(); };
+        auto wait = [&]() { glFinish(); };
+        tests += ",";
+        tests += measureTest(t, nf, submit, wait);
+
+        // Capture one frame at a fixed camera for the preview and the cross-API comparison.
+        drawScene(0.5f);
+        glFinish();
+        std::vector<uint8_t> raw((size_t)W * H * 4), flipped((size_t)W * H * 4);
+        glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
+        for (int y = 0; y < H; y++)
+            memcpy(&flipped[(size_t)y * W * 4], &raw[(size_t)(H - 1 - y) * W * 4], (size_t)W * 4);
+        if (!g_outDir.empty()) writeFileBytes(g_outDir + "/frame_gles.rgba", flipped.data(), flipped.size());
+    }
+
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-    return std::string(head) + tests + "]}";
+    return head + tests + "]}";
 }

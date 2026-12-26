@@ -30,7 +30,8 @@ class BenchService : Service() {
                         hookDir,
                         data.getString("driverDir") ?: "",
                         data.getString("driverName") ?: "",
-                        data.getInt("frames")
+                        data.getInt("frames"),
+                        filesDir.absolutePath
                     )
                 } catch (t: Throwable) {
                     JSONObject().put("error", t.toString()).toString()

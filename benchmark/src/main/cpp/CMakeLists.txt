@@ -10,7 +10,7 @@ add_subdirectory("${ADRENOTOOLS_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/adrenotools_b
 # Embed the pre-compiled SPIR-V shaders (CI compiles src/main/shaders/* into src/main/cpp/spv/*.spv).
 set(SPV_DIR "${CMAKE_CURRENT_SOURCE_DIR}/spv")
 set(SPV_HEADER "${CMAKE_CURRENT_BINARY_DIR}/spv_data.h")
-set(SPV_NAMES quad_vert fill_frag alu_frag tex_frag inst_vert inst_frag)
+set(SPV_NAMES quad_vert fill_frag alu_frag tex_frag inst_vert inst_frag scene_vert scene_inst_vert scene_frag)
 set(SPV_OUT "// generated\n#pragma once\n#include <cstddef>\n")
 foreach(n ${SPV_NAMES})
     set(file "${SPV_DIR}/${n}.spv")

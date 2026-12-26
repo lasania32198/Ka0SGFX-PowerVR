@@ -8,7 +8,7 @@
 
 #define VK_INSTANCE_FNS(X) \
     X(DestroyInstance) X(EnumeratePhysicalDevices) X(GetPhysicalDeviceProperties) \
-    X(GetPhysicalDeviceMemoryProperties) X(GetPhysicalDeviceQueueFamilyProperties) \
+    X(GetPhysicalDeviceMemoryProperties) X(GetPhysicalDeviceQueueFamilyProperties) X(GetPhysicalDeviceFeatures) \
     X(CreateDevice) X(GetDeviceProcAddr)
 
 #define VK_DEVICE_FNS(X) \
@@ -21,7 +21,8 @@
     X(CreateRenderPass) X(CreateFramebuffer) X(CreateShaderModule) X(CreatePipelineLayout) \
     X(CreateGraphicsPipelines) X(CreateDescriptorSetLayout) X(CreateDescriptorPool) \
     X(AllocateDescriptorSets) X(UpdateDescriptorSets) X(CreateSampler) X(CreateBuffer) \
-    X(GetBufferMemoryRequirements) X(BindBufferMemory) X(MapMemory) X(UnmapMemory)
+    X(GetBufferMemoryRequirements) X(BindBufferMemory) X(MapMemory) X(UnmapMemory) \
+    X(CmdDrawIndirect) X(CmdCopyImageToBuffer)
 
 struct Fns {
     PFN_vkGetInstanceProcAddr gipa = nullptr;
@@ -97,6 +98,23 @@ std::string runVulkan(bool custom, const std::string &hookDir, const std::string
     LOGI("Vulkan: %s api %u.%u.%u driver 0x%x", props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
          VK_VERSION_MINOR(props.apiVersion), VK_VERSION_PATCH(props.apiVersion), props.driverVersion);
 
+    // Real hardware support, read through the core entry point (our Features2 hook only hides things from wgpu).
+    VkPhysicalDeviceFeatures supported{};
+    f.GetPhysicalDeviceFeatures(pd, &supported);
+    const bool hasMDI = supported.multiDrawIndirect == VK_TRUE;
+    const bool hasFirstInst = supported.drawIndirectFirstInstance == VK_TRUE;
+    LOGI("core features: multiDrawIndirect=%d drawIndirectFirstInstance=%d", hasMDI, hasFirstInst);
+
+    char headBuf[1024];
+    snprintf(headBuf, sizeof(headBuf),
+             "{\"backend\":\"%s\",\"device\":\"%s\",\"api\":\"Vulkan %u.%u.%u, driver 0x%x\",\"vendor\":\"0x%x\","
+             "\"features\":{\"multiDrawIndirect\":%s,\"drawIndirectFirstInstance\":%s},\"tests\":[",
+             custom ? "vulkan-custom" : "vulkan-system", jsonEscape(props.deviceName).c_str(),
+             VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion),
+             VK_VERSION_PATCH(props.apiVersion), props.driverVersion, props.vendorID,
+             hasMDI ? "true" : "false", hasFirstInst ? "true" : "false");
+    const std::string head = headBuf;
+
     uint32_t qfCount = 0;
     f.GetPhysicalDeviceQueueFamilyProperties(pd, &qfCount, nullptr);
     std::vector<VkQueueFamilyProperties> qfs(qfCount);
@@ -114,6 +132,10 @@ std::string runVulkan(bool custom, const std::string &hookDir, const std::string
     VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
     dci.queueCreateInfoCount = 1;
     dci.pQueueCreateInfos = &qci;
+    VkPhysicalDeviceFeatures enabled{};
+    enabled.multiDrawIndirect = supported.multiDrawIndirect;
+    enabled.drawIndirectFirstInstance = supported.drawIndirectFirstInstance;
+    dci.pEnabledFeatures = &enabled;
     VkDevice dev = VK_NULL_HANDLE;
     VK(f.CreateDevice(pd, &dci, nullptr, &dev));
 #define LD(n) f.n = (PFN_vk##n)f.GetDeviceProcAddr(dev, "vk" #n);
@@ -331,7 +353,8 @@ std::string runVulkan(bool custom, const std::string &hookDir, const std::string
         VK(f.CreateShaderModule(dev, &smci, nullptr, &m));
         return m;
     };
-    auto mkPipe = [&](const unsigned char *vs, size_t vsLen, const unsigned char *fs, size_t fsLen, bool blend) {
+    auto mkPipe = [&](const unsigned char *vs, size_t vsLen, const unsigned char *fs, size_t fsLen, bool blend,
+                      VkPipelineLayout lay, VkRenderPass pass, bool depth) {
         VkPipelineShaderStageCreateInfo st[2]{};
         st[0].sType = st[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
         st[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
@@ -380,18 +403,208 @@ std::string runVulkan(bool custom, const std::string &hookDir, const std::string
         gpci.pMultisampleState = &ms;
         gpci.pColorBlendState = &cbs;
         gpci.pDynamicState = &ds;
-        gpci.layout = layout;
-        gpci.renderPass = rp;
+        VkPipelineDepthStencilStateCreateInfo dsc{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+        dsc.depthTestEnable = VK_TRUE;
+        dsc.depthWriteEnable = VK_TRUE;
+        dsc.depthCompareOp = VK_COMPARE_OP_LESS;
+        gpci.pDepthStencilState = depth ? &dsc : nullptr;
+        gpci.layout = lay;
+        gpci.renderPass = pass;
         gpci.subpass = 0;
         VkPipeline pipe;
         VK(f.CreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &gpci, nullptr, &pipe));
         return pipe;
     };
 
-    VkPipeline pFill = mkPipe(SPV_quad_vert, SPV_quad_vert_len, SPV_fill_frag, SPV_fill_frag_len, true);
-    VkPipeline pAlu = mkPipe(SPV_quad_vert, SPV_quad_vert_len, SPV_alu_frag, SPV_alu_frag_len, false);
-    VkPipeline pTex = mkPipe(SPV_quad_vert, SPV_quad_vert_len, SPV_tex_frag, SPV_tex_frag_len, false);
-    VkPipeline pInst = mkPipe(SPV_inst_vert, SPV_inst_vert_len, SPV_inst_frag, SPV_inst_frag_len, false);
+    VkPipeline pFill = mkPipe(SPV_quad_vert, SPV_quad_vert_len, SPV_fill_frag, SPV_fill_frag_len, true, layout, rp, false);
+    VkPipeline pAlu = mkPipe(SPV_quad_vert, SPV_quad_vert_len, SPV_alu_frag, SPV_alu_frag_len, false, layout, rp, false);
+    VkPipeline pTex = mkPipe(SPV_quad_vert, SPV_quad_vert_len, SPV_tex_frag, SPV_tex_frag_len, false, layout, rp, false);
+    VkPipeline pInst = mkPipe(SPV_inst_vert, SPV_inst_vert_len, SPV_inst_frag, SPV_inst_frag_len, false, layout, rp, false);
+
+
+    // ---- 6b. 3D scene resources: depth buffer, render pass, pipelines, indirect buffers, readback buffer.
+    VkImage depthImg;
+    VkImageView depthView;
+    {
+        VkImageCreateInfo ii{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+        ii.imageType = VK_IMAGE_TYPE_2D;
+        ii.format = VK_FORMAT_D16_UNORM;
+        ii.extent = {(uint32_t)W, (uint32_t)H, 1};
+        ii.mipLevels = 1;
+        ii.arrayLayers = 1;
+        ii.samples = VK_SAMPLE_COUNT_1_BIT;
+        ii.tiling = VK_IMAGE_TILING_OPTIMAL;
+        ii.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+        ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        VK(f.CreateImage(dev, &ii, nullptr, &depthImg));
+        VkMemoryRequirements mr;
+        f.GetImageMemoryRequirements(dev, depthImg, &mr);
+        VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        mai.allocationSize = mr.size;
+        mai.memoryTypeIndex = findMem(mp, mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        VkDeviceMemory mem;
+        VK(f.AllocateMemory(dev, &mai, nullptr, &mem));
+        VK(f.BindImageMemory(dev, depthImg, mem, 0));
+        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        vi.image = depthImg;
+        vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        vi.format = VK_FORMAT_D16_UNORM;
+        vi.subresourceRange = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
+        VK(f.CreateImageView(dev, &vi, nullptr, &depthView));
+    }
+
+    VkAttachmentDescription satt[2]{};
+    satt[0] = att;
+    satt[1].format = VK_FORMAT_D16_UNORM;
+    satt[1].samples = VK_SAMPLE_COUNT_1_BIT;
+    satt[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    satt[1].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    satt[1].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    satt[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    satt[1].initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    satt[1].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    VkAttachmentReference dref{1, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
+    VkSubpassDescription ssp{};
+    ssp.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    ssp.colorAttachmentCount = 1;
+    ssp.pColorAttachments = &ref;
+    ssp.pDepthStencilAttachment = &dref;
+    VkRenderPassCreateInfo srpci{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
+    srpci.attachmentCount = 2;
+    srpci.pAttachments = satt;
+    srpci.subpassCount = 1;
+    srpci.pSubpasses = &ssp;
+    VkRenderPass srp;
+    VK(f.CreateRenderPass(dev, &srpci, nullptr, &srp));
+
+    VkImageView sviews[2] = {colorView, depthView};
+    VkFramebufferCreateInfo sfbci{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+    sfbci.renderPass = srp;
+    sfbci.attachmentCount = 2;
+    sfbci.pAttachments = sviews;
+    sfbci.width = W;
+    sfbci.height = H;
+    sfbci.layers = 1;
+    VkFramebuffer sfb;
+    VK(f.CreateFramebuffer(dev, &sfbci, nullptr, &sfb));
+
+    VkPushConstantRange spcr{VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Mat4)};
+    VkPipelineLayoutCreateInfo splci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    splci.pushConstantRangeCount = 1;
+    splci.pPushConstantRanges = &spcr;
+    VkPipelineLayout slayout;
+    VK(f.CreatePipelineLayout(dev, &splci, nullptr, &slayout));
+    VkPipeline pScene = mkPipe(SPV_scene_vert, SPV_scene_vert_len, SPV_scene_frag, SPV_scene_frag_len, false, slayout, srp, true);
+    VkPipeline pSceneInst = mkPipe(SPV_scene_inst_vert, SPV_scene_inst_vert_len, SPV_scene_frag, SPV_scene_frag_len, false, slayout, srp, true);
+
+    auto makeHostBuffer = [&](VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer &buf, void **map) {
+        VkBufferCreateInfo b{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+        b.size = size;
+        b.usage = usage;
+        VK(f.CreateBuffer(dev, &b, nullptr, &buf));
+        VkMemoryRequirements r;
+        f.GetBufferMemoryRequirements(dev, buf, &r);
+        VkMemoryAllocateInfo a{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        a.allocationSize = r.size;
+        a.memoryTypeIndex = findMem(mp, r.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        VkDeviceMemory m;
+        VK(f.AllocateMemory(dev, &a, nullptr, &m));
+        VK(f.BindBufferMemory(dev, buf, m, 0));
+        VK(f.MapMemory(dev, m, 0, size, 0, map));
+    };
+
+    VkBuffer indA, indB, readBuf;
+    void *mapA, *mapB, *mapRead;
+    makeHostBuffer(sizeof(VkDrawIndirectCommand) * SCENE_CUBES, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, indA, &mapA);
+    makeHostBuffer(sizeof(VkDrawIndirectCommand) * SCENE_CUBES, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, indB, &mapB);
+    makeHostBuffer((VkDeviceSize)W * H * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, readBuf, &mapRead);
+    for (int c = 0; c < SCENE_CUBES; c++) {
+        // A: the cube is selected through firstVertex. B: through firstInstance.
+        ((VkDrawIndirectCommand *)mapA)[c] = {(uint32_t)CUBE_VERTS, 1u, (uint32_t)(c * CUBE_VERTS), 0u};
+        ((VkDrawIndirectCommand *)mapB)[c] = {(uint32_t)CUBE_VERTS, 1u, 0u, (uint32_t)c};
+    }
+
+    auto recordScene = [&](int mode, float t) {
+        VK(f.ResetCommandBuffer(cb, 0));
+        VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        VK(f.BeginCommandBuffer(cb, &bi));
+        VkClearValue clears[2]{};
+        clears[0].color = {{0.53f, 0.81f, 0.92f, 1.0f}};
+        clears[1].depthStencil = {1.0f, 0};
+        VkRenderPassBeginInfo rpbi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+        rpbi.renderPass = srp;
+        rpbi.framebuffer = sfb;
+        rpbi.renderArea = {{0, 0}, {(uint32_t)W, (uint32_t)H}};
+        rpbi.clearValueCount = 2;
+        rpbi.pClearValues = clears;
+        f.CmdBeginRenderPass(cb, &rpbi, VK_SUBPASS_CONTENTS_INLINE);
+        VkViewport vpt{0, 0, (float)W, (float)H, 0.0f, 1.0f};
+        VkRect2D sc{{0, 0}, {(uint32_t)W, (uint32_t)H}};
+        f.CmdSetViewport(cb, 0, 1, &vpt);
+        f.CmdSetScissor(cb, 0, 1, &sc);
+        f.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, mode == S_MDI_FI ? pSceneInst : pScene);
+        Mat4 vp = sceneVP(t);
+        f.CmdPushConstants(cb, slayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(Mat4), vp.m);
+        const uint32_t stride = sizeof(VkDrawIndirectCommand);
+        switch (mode) {
+        case S_PLAIN:
+            for (int c = 0; c < SCENE_CUBES; c++) f.CmdDraw(cb, CUBE_VERTS, 1, c * CUBE_VERTS, 0);
+            break;
+        case S_IND1:
+            for (int c = 0; c < SCENE_CUBES; c++) f.CmdDrawIndirect(cb, indA, (VkDeviceSize)c * stride, 1, stride);
+            break;
+        case S_MDI:
+            f.CmdDrawIndirect(cb, indA, 0, SCENE_CUBES, stride);
+            break;
+        case S_MDI_FI:
+            f.CmdDrawIndirect(cb, indB, 0, SCENE_CUBES, stride);
+            break;
+        }
+        f.CmdEndRenderPass(cb);
+        VK(f.EndCommandBuffer(cb));
+    };
+    auto submitCb = [&]() {
+        VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+        si.commandBufferCount = 1;
+        si.pCommandBuffers = &cb;
+        VK(f.QueueSubmit(queue, 1, &si, fence));
+    };
+    auto waitFence = [&]() {
+        VK(f.WaitForFences(dev, 1, &fence, VK_TRUE, UINT64_MAX));
+        VK(f.ResetFences(dev, 1, &fence));
+    };
+    // Renders one frame at a fixed camera and copies it back as RGBA8.
+    auto captureFrame = [&](int mode, std::vector<uint8_t> &out) {
+        recordScene(mode, 0.5f);
+        submitCb();
+        waitFence();
+        VK(f.ResetCommandBuffer(cb, 0));
+        VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        VK(f.BeginCommandBuffer(cb, &bi));
+        VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+        b.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        b.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        b.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        b.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.image = colorImg;
+        b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        f.CmdPipelineBarrier(cb, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,
+                             nullptr, 0, nullptr, 1, &b);
+        VkBufferImageCopy region{};
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageExtent = {(uint32_t)W, (uint32_t)H, 1};
+        f.CmdCopyImageToBuffer(cb, colorImg, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readBuf, 1, &region);
+        VK(f.EndCommandBuffer(cb));
+        submitCb();
+        waitFence();
+        out.assign((uint8_t *)mapRead, (uint8_t *)mapRead + (size_t)W * H * 4);
+    };
+
+    std::vector<uint8_t> refFrame;
 
     // ---- 7. The tests.
     std::string tests;
@@ -457,16 +670,42 @@ std::string runVulkan(bool custom, const std::string &hookDir, const std::string
             VK(f.WaitForFences(dev, 1, &fence, VK_TRUE, UINT64_MAX));
             VK(f.ResetFences(dev, 1, &fence));
         };
+        savePartial(head, tests, t.id);
         if (!tests.empty()) tests += ",";
         tests += measureTest(t, nf, submit, wait);
     }
+
+    // ---- 8. 3D scene through the different draw paths, each checked against the plain-draw frame.
+    for (int k = 0; k < S_COUNT; k++) {
+        const TestDef &t = SCENE_TESTS[k];
+        int nf = std::max(10, frames / t.divisor);
+        if (k == S_MDI && !hasMDI) { tests += "," + skippedTest(t, "multiDrawIndirect not supported by the driver"); continue; }
+        if (k == S_MDI_FI && !(hasMDI && hasFirstInst)) {
+            tests += "," + skippedTest(t, "multiDrawIndirect/drawIndirectFirstInstance not supported by the driver");
+            continue;
+        }
+        savePartial(head, tests, t.id);
+        auto submit = [&](int i) {
+            recordScene(k, (float)i * 0.02f);
+            submitCb();
+        };
+        auto wait = [&]() { waitFence(); };
+        std::string extra;
+        std::vector<uint8_t> frame;
+        // Correctness first: if the driver mis-renders this path, say so before timing it.
+        captureFrame(k, frame);
+        if (k == S_PLAIN) {
+            refFrame = frame;
+            if (!g_outDir.empty()) writeFileBytes(g_outDir + "/frame_" + (custom ? "vulkan-custom" : "vulkan-system") + ".rgba", frame.data(), frame.size());
+        } else {
+            char eb[64];
+            snprintf(eb, sizeof(eb), ",\"diff\":%.3f", diffPercent(frame, refFrame));
+            extra = eb;
+        }
+        tests += ",";
+        tests += measureTest(t, nf, submit, wait, extra);
+    }
     f.DeviceWaitIdle(dev);
 
-    char head[1024];
-    snprintf(head, sizeof(head),
-             "{\"backend\":\"%s\",\"device\":\"%s\",\"api\":\"Vulkan %u.%u.%u, driver 0x%x\",\"vendor\":\"0x%x\",\"tests\":[",
-             custom ? "vulkan-custom" : "vulkan-system", jsonEscape(props.deviceName).c_str(),
-             VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion),
-             VK_VERSION_PATCH(props.apiVersion), props.driverVersion, props.vendorID);
-    return std::string(head) + tests + "]}";
+    return head + tests + "]}";
 }
